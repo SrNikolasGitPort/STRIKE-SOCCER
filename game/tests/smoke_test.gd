@@ -111,6 +111,11 @@ func _run() -> void:
 
 	print("[6] Gol no lado +X (ponto do time 0)")
 	# O chute do passo [4] pode ter entrado no gol; por isso o placar é comparado de forma relativa.
+	var wait_g: int = 0
+	while (_match.state != 0 or Engine.time_scale < 1.0) and wait_g < 900:
+		await _frames(10)
+		wait_g += 10
+	await _frames(30)
 	var score_a: int = _match.score[0]
 	var score_b: int = _match.score[1]
 	_ball().reset_to(Vector3(half_l - 4.0, 0.4, 0.0))
