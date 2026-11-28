@@ -3,6 +3,17 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## 1.0.0-beta (tag única)
+
+### Ajustes pós-beta
+- Botão de drible: só pedalada (sem zigzag). Skills de drible seguem com variações.
+- Câmera para cima = chute alto (chute normal, skills de chute e tiros múltiplos).
+- Campo maior (80x46) com arquibancadas, placas, refletores e marcações novas.
+- Metavisão/Dimensão Omnisférica cobre o campo todo.
+- Ball Predict mostra onde a bola aérea vai cair.
+- Goleiro preso à área, reflexo melhor; bots nerfados (reação, mira, ritmo, carrinho).
+- Bola não escapa do pé durante skills de movimento.
+- Skills de defesa (roubo, onda, bloqueio) melhoradas.
+- Yukimiya (Imperador, Flow) nerfado; Kaiser Impact buffado.
 - Controles: pulo, mira vertical (chutar para cima, F/Z ou arrastar o botão de chute), trava de mira (Tab), botão de bola alta removido.
 - Ball Predict (trajetória do chute) e versão avançada na Metavisão.
 - Passe direto no parceiro mirado; sem mira vai para um parceiro aberto (balanceado).

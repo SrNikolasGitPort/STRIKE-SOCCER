@@ -179,6 +179,13 @@ func _process(delta: float) -> void:
 	_apply(delta)
 
 
+## 0..1: o quanto a câmera está olhando para cima (vira elevação do chute e das skills).
+func look_up() -> float:
+	var ref: float = deg_to_rad(Config.f("camera.look_up_ref_deg"))
+	var lo: float = deg_to_rad(Config.f("camera.min_pitch_deg"))
+	return clampf((ref - pitch) / (ref - lo), 0.0, 1.0)
+
+
 func _apply(delta: float) -> void:
 	var f: Vector3 = forward()
 	var r: Vector3 = f.cross(Vector3.UP)
@@ -191,4 +198,4 @@ func _apply(delta: float) -> void:
 		pos += Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0)) * _shake
 		_shake = lerpf(_shake, 0.0, clampf(8.0 * delta, 0.0, 1.0))
 	_cam.fov = Config.f("camera.fov") + _fov_kick
-	_cam.look_at_from_position(pos, _focus + f * 3.0, Vector3.UP)
+	_cam.look_at_from_position(pos, _focus + f * 3.0 + Vector3(0.0, look_up() * 7.0, 0.0), Vector3.UP)

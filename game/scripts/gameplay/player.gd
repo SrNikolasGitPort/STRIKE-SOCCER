@@ -40,6 +40,7 @@ var in_tackle: bool = false
 var _dodge_cd: float = 0.0
 var _tackle_t: float = 0.0
 var in_jump: bool = false
+var _key_elev: float = 0.0
 var in_elev: float = 0.0                # 0..1: elevação do chute (mira para cima)
 var aim_lock: bool = false              # trava de mira (shift lock): corpo sempre olha para a mira
 var in_skill: Array[bool] = [false, false, false, false, false, false]
@@ -468,7 +469,11 @@ func _read_human_input() -> void:
 	if Input.is_action_just_pressed("jump"):
 		in_jump = true
 	var dv: float = Input.get_axis("aim_down", "aim_up")
-	in_elev = clampf(in_elev + dv * 1.5 * get_physics_process_delta_time(), 0.0, 1.0)
+	_key_elev = clampf(minf(_key_elev, in_elev) + dv * 1.5 * get_physics_process_delta_time(), 0.0, 1.0)
+	var cam_elev: float = 0.0
+	if rig != null and rig.has_method("look_up"):
+		cam_elev = float(rig.call("look_up"))
+	in_elev = maxf(_key_elev, cam_elev)
 	aim_lock = rig != null and bool(rig.get("locked"))
 	for i: int in range(6):
 		in_skill[i] = Input.is_action_just_pressed("skill_%d" % (i + 1))
@@ -800,6 +805,19 @@ func _update_ball_interaction(_delta: float, wish: Vector3, moving: bool) -> voi
 
 	var magnet: float = buff("magnet", 0.0)
 	var drange: float = Config.f("player.dribble_range") * (1.0 + magnet * 0.6) * (0.9 + stat("drible") / 500.0)
+	# Skills de movimento (drible/dash/magnetismo): a bola fica presa ao pé, sem escapar.
+	var skill_move: bool = not dsk.is_empty() or dash_t > 0.0 or magnet > 0.0
+	if skill_move and _dribble_cd <= 0.0 and dist < drange * 2.6 and ball.global_position.y < 1.0 \
+			and int(ball.get_meta("last_team", -1)) == team and slide_t <= 0.0:
+		var sdir: Vector3 = dash_dir if (not dsk.is_empty() or dash_t > 0.0) and dash_dir.length() > 0.1 else facing
+		var tgt: Vector3 = global_position + sdir.normalized() * Config.f("player.dribble_front_offset")
+		var pl: Vector3 = tgt - ball.global_position
+		pl.y = 0.0
+		var want: Vector3 = hv + pl * 16.0
+		var cur: Vector3 = Vector3(ball.linear_velocity.x, 0.0, ball.linear_velocity.z)
+		var mixed: Vector3 = cur.lerp(want, 0.75)
+		ball.linear_velocity = Vector3(mixed.x, ball.linear_velocity.y, mixed.z)
+		return
 	if _dribble_cd > 0.0 or dist > drange or ball.global_position.y > 1.0:
 		return
 	var pull_k: float = Config.f("player.dribble_pull") * (1.0 + magnet)
@@ -875,7 +893,7 @@ func _update_actions() -> void:
 		return
 	if in_dribble and _dodge_cd <= 0.0 and stamina >= Config.f("skills.dodge_stamina") and dsk.is_empty() and slide_t <= 0.0:
 		var base: Vector3 = in_wish if in_wish.length() > 0.2 else facing
-		start_dribble("stepover", Config.f("skills.dodge_dur_s") + 0.2, Config.f("skills.dodge_speed"), 38.0, 2.4, 1.0, base)
+		start_dribble("stepover", Config.f("skills.dodge_dur_s") + 0.2, Config.f("skills.dodge_speed"), 9.0, 2.6, 1.0, base)
 		stamina -= Config.f("skills.dodge_stamina")
 		_regen_wait = Config.f("player.stamina_regen_delay")
 		_dodge_cd = Config.f("skills.dodge_cd_s")
@@ -930,7 +948,7 @@ func _step_dribble(delta: float) -> void:
 				spd *= 0.4
 			else:
 				ang = amp * 0.25 * side_s * (1.0 - k)
-				spd *= 1.5
+				spd *= 1.2
 		"nutmeg":
 			spd *= 1.25 if k > 0.15 else 0.7
 			if not bool(dsk["pushed"]) and k > 0.15 and ball != null:
@@ -939,6 +957,7 @@ func _step_dribble(delta: float) -> void:
 				ball.set_meta("last_team", team)
 	if ang != 0.0:
 		dir = base.rotated(Vector3.UP, deg_to_rad(ang) * side_s)
+	spd = minf(spd, 1.3)
 	dash_dir = dir.normalized()
 	dash_speed = Config.f("skills.dash_base_speed") * spd * _speed_mult
 	dash_t = maxf(dash_t, 0.06)

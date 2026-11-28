@@ -130,7 +130,8 @@ func spawn_player(char_id: String, team: int, index: int, kind: String, override
 			var bot: BotScript = BotScript.new()
 			bot.p = p
 			bot.arena = self
-			bot.difficulty = clampf(0.55 + 0.1 * float(team_size - 1), 0.4, 0.9)
+			bot.difficulty = clampf(0.45 + 0.08 * float(team_size - 1), 0.35, 0.75)
+			p.set("_speed_mult", float(p.get("_speed_mult")) * Config.f("ai.speed_mult"))
 			p.add_child(bot)
 			p.role = _role_for(index)
 			bot.role = p.role
@@ -331,8 +332,7 @@ func _build_environment() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 80.0
 	add_child(sun)
-	_build_floodlights()
-	_build_stands()
+	# cenário (arquibancadas, placas e refletores) agora vive em field.gd
 
 
 func _build_floodlights() -> void:

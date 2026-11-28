@@ -134,6 +134,10 @@ func _process(_delta: float) -> void:
 	elif advanced and ball.linear_velocity.length() > 2.0:
 		sim = simulate(ball.global_position, ball.linear_velocity, ball.angular_velocity.y, total, step, 2)
 		col = col.lerp(Color.WHITE, 0.35)
+	elif ball.global_position.y > 0.9 and absf(ball.linear_velocity.y) > 1.5:
+		# bola no ar (de qualquer jogador): mostra onde ela vai cair
+		sim = simulate(ball.global_position, ball.linear_velocity, ball.angular_velocity.y, 3.0, step, 0)
+		col = Color(1.0, 0.95, 0.55)
 	if sim.is_empty():
 		return
 	var pts: Array = sim["pts"]
@@ -151,6 +155,8 @@ func _process(_delta: float) -> void:
 	if n > 0 and sim["land"] != null:
 		var lp: Vector3 = sim["land"]
 		_land.global_position = Vector3(lp.x, 0.09, lp.z)
+		var pulse: float = 1.0 + 0.18 * sin(float(Time.get_ticks_msec()) * 0.012) + clampf(ball.global_position.y * 0.05, 0.0, 0.6)
+		_land.scale = Vector3(pulse, pulse, pulse)
 		(_land.mesh as QuadMesh).material.set("albedo_color", Color(col.r, col.g, col.b, 0.9))
 		_land.visible = true
 	if advanced and sim["gate"] != null:

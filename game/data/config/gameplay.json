@@ -4,11 +4,11 @@
     "goal_celebration_s": 3.0,
     "goal_slowmo_scale": 0.35,
     "goal_slowmo_s": 1.2,
-    "kickoff_player_x": -6.0
+    "kickoff_player_x": -7.0
   },
   "field": {
-    "length": 60.0,
-    "width": 36.0,
+    "length": 80.0,
+    "width": 46.0,
     "goal_width": 8.0,
     "goal_height": 2.6,
     "goal_depth": 2.4,
@@ -16,10 +16,10 @@
     "wall_height": 14.0,
     "wall_thickness": 1.0,
     "line_thickness": 0.14,
-    "center_circle_radius": 5.0,
-    "penalty_area_length": 8.0,
-    "penalty_area_width": 18.0,
-    "stripe_count": 12
+    "center_circle_radius": 6.5,
+    "penalty_area_length": 10.0,
+    "penalty_area_width": 22.0,
+    "stripe_count": 16
   },
   "ball": {
     "radius": 0.34,
@@ -90,12 +90,13 @@
     "min_distance": 4.0,
     "max_distance": 14.0,
     "pitch_deg": 17.0,
-    "min_pitch_deg": -4.0,
+    "min_pitch_deg": -30.0,
     "max_pitch_deg": 62.0,
     "shoulder": 0.7,
     "sensitivity": 0.0032,
     "lock_shoulder": 1.0,
-    "lock_distance": 5.2
+    "lock_distance": 5.2,
+    "look_up_ref_deg": 9.0
   },
   "quality": {
     "low_scale_3d": 0.67,
@@ -160,11 +161,13 @@
     "slide_reach": 1.5
   },
   "ai": {
-    "reaction_s": 0.18,
-    "shoot_range": 17.0,
-    "pass_chance": 0.35,
-    "skill_chance": 0.5,
-    "aim_error_deg": 8.0,
+    "reaction_s": 0.3,
+    "shoot_range": 14.0,
+    "pass_chance": 0.3,
+    "skill_chance": 0.3,
+    "aim_error_deg": 13.0,
+    "tackle_mult": 0.5,
+    "speed_mult": 0.9,
     "formation_depth": 9.0,
     "formation_width": 9.0
   },
@@ -179,13 +182,13 @@
     "loss_xp": 50
   },
   "keeper": {
-    "reach": 1.7,
-    "dive_speed": 1.9,
+    "reach": 2.0,
+    "dive_speed": 2.3,
     "dive_cd_s": 1.6,
     "hold_s": 0.5,
     "clear_speed": 17.0,
     "line_offset": 1.6,
-    "max_out": 5.5,
+    "max_out": 4.5,
     "reaction_s": 0.12,
     "catch_speed": 16.0
   },

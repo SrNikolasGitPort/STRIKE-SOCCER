@@ -40,6 +40,8 @@ func _ready() -> void:
 	_build_goals()
 	_build_walls()
 	_build_goal_sensors()
+	_build_details()
+	_build_scenery()
 
 
 # ---------------------------------------------------------------- materiais
@@ -223,3 +225,119 @@ func _build_goal_sensors() -> void:
 func _on_goal_body_entered(body: Node3D, scoring_team: int) -> void:
 	if body.is_in_group("ball"):
 		goal_scored.emit(scoring_team)
+
+
+# ----------------------------------------------------------------- detalhes
+
+func _build_details() -> void:
+	var half_l: float = length / 2.0
+	var half_w: float = width / 2.0
+	# Xadrez sutil do gramado (faixas cruzadas).
+	var zc: int = 6
+	var zl: float = width / float(zc)
+	for i: int in range(zc):
+		if i % 2 == 0:
+			_box(self, Vector3(0.0, 0.009, -half_w + zl * (float(i) + 0.5)), Vector3(length, 0.006, zl), _mat(Color(0.0, 0.0, 0.0, 0.05)))
+	# Marcas de pênalti, pequena área e marca central.
+	_line(Vector3(0.0, 0.0, 0.0), Vector3(0.5, 0.012, 0.5))
+	var pa_len: float = Config.f("field.penalty_area_length")
+	for side: float in [-1.0, 1.0]:
+		_line(Vector3(side * (half_l - pa_len * 0.7), 0.0, 0.0), Vector3(0.4, 0.012, 0.4))
+		var sb_len: float = pa_len * 0.45
+		var sb_w: float = goal_w + 4.0
+		var in_x: float = side * (half_l - sb_len)
+		_line(Vector3(in_x, 0.0, 0.0), Vector3(line_t, 0.012, sb_w))
+		_line(Vector3((side * half_l + in_x) / 2.0, 0.0, -sb_w / 2.0), Vector3(sb_len, 0.012, line_t))
+		_line(Vector3((side * half_l + in_x) / 2.0, 0.0, sb_w / 2.0), Vector3(sb_len, 0.012, line_t))
+	# Arcos de canto.
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var ring: MeshInstance3D = MeshInstance3D.new()
+			var torus: TorusMesh = TorusMesh.new()
+			torus.inner_radius = 0.85
+			torus.outer_radius = 1.0
+			torus.rings = 24
+			torus.ring_segments = 4
+			ring.mesh = torus
+			ring.material_override = _mat(LINE_COLOR)
+			ring.scale = Vector3(1.0, 0.05, 1.0)
+			ring.position = Vector3(sx * half_l, 0.02, sz * half_w)
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(ring)
+
+
+# ----------------------------------------------------------------- cenário
+
+func _build_scenery() -> void:
+	var half_l: float = length / 2.0
+	var half_w: float = width / 2.0
+	var out_x: float = half_l + goal_d + wall_t
+	var out_z: float = half_w + wall_t
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 7
+	# Faixa de grama externa (gramado maior que o campo).
+	_box(self, Vector3(0.0, -0.06, 0.0), Vector3(out_x * 2.0 + 6.0, 0.08, out_z * 2.0 + 6.0), _mat(Color(0.09, 0.33, 0.12)))
+	# Placas de publicidade luminosas.
+	var palette: Array[Color] = [Color(0.2, 0.55, 1.0), Color(1.0, 0.25, 0.3), Color(1.0, 0.85, 0.2), Color(0.95, 0.95, 1.0)]
+	var seg: float = 4.0
+	var n_x: int = int(ceil((out_x * 2.0) / seg))
+	for i: int in range(n_x):
+		var x: float = -out_x + seg * (float(i) + 0.5)
+		var col: Color = palette[i % palette.size()]
+		for sz: float in [-1.0, 1.0]:
+			_box(self, Vector3(x, 0.5, sz * (out_z + 0.35)), Vector3(seg - 0.15, 1.0, 0.18), _mat(col, 0.5, 1.4))
+	var n_z: int = int(ceil((out_z * 2.0) / seg))
+	for i: int in range(n_z):
+		var z: float = -out_z + seg * (float(i) + 0.5)
+		var col2: Color = palette[(i + 2) % palette.size()]
+		for sx: float in [-1.0, 1.0]:
+			if absf(z) < goal_w / 2.0 + 1.0:
+				continue
+			_box(self, Vector3(sx * (out_x + 0.35), 0.5, z), Vector3(0.18, 1.0, seg - 0.15), _mat(col2, 0.5, 1.4))
+	# Arquibancadas com torcida (3 degraus) nas quatro bordas.
+	var stand_mat: StandardMaterial3D = _mat(Color(0.12, 0.14, 0.24), 0.9)
+	var crowd_cols: Array[Color] = [Color(0.9, 0.25, 0.25), Color(0.25, 0.5, 0.95), Color(0.95, 0.85, 0.3), Color(0.9, 0.9, 0.95), Color(0.3, 0.8, 0.45)]
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var bm: BoxMesh = BoxMesh.new()
+	bm.size = Vector3(0.45, 0.7, 0.35)
+	mm.mesh = bm
+	var xforms: Array[Transform3D] = []
+	var colors: Array[Color] = []
+	for tier: int in range(4):
+		var h: float = 1.2 + float(tier) * 1.3
+		var off: float = 3.2 + float(tier) * 2.2
+		for sz: float in [-1.0, 1.0]:
+			_box(self, Vector3(0.0, h / 2.0, sz * (out_z + off)), Vector3(out_x * 2.0 + float(tier) * 4.0, h, 2.2), stand_mat)
+			var x: float = -out_x - float(tier) * 2.0
+			while x < out_x + float(tier) * 2.0:
+				xforms.append(Transform3D(Basis(), Vector3(x, h + 0.35, sz * (out_z + off) + rng.randf_range(-0.5, 0.5))))
+				colors.append(crowd_cols[rng.randi() % crowd_cols.size()])
+				x += rng.randf_range(0.7, 1.1)
+		for sx: float in [-1.0, 1.0]:
+			_box(self, Vector3(sx * (out_x + off), h / 2.0, 0.0), Vector3(2.2, h, out_z * 2.0), stand_mat)
+			var z: float = -out_z
+			while z < out_z:
+				xforms.append(Transform3D(Basis(), Vector3(sx * (out_x + off) + rng.randf_range(-0.5, 0.5), h + 0.35, z)))
+				colors.append(crowd_cols[rng.randi() % crowd_cols.size()])
+				z += rng.randf_range(0.7, 1.1)
+	mm.instance_count = xforms.size()
+	for i: int in range(xforms.size()):
+		mm.set_instance_transform(i, xforms[i])
+		mm.set_instance_color(i, colors[i])
+	var crowd: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	crowd.multimesh = mm
+	var cm: StandardMaterial3D = StandardMaterial3D.new()
+	cm.vertex_color_use_as_albedo = true
+	cm.roughness = 1.0
+	crowd.material_override = cm
+	crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(crowd)
+	# Refletores nos cantos.
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var tx: float = sx * (out_x + 4.0)
+			var tz: float = sz * (out_z + 4.0)
+			_box(self, Vector3(tx, 9.0, tz), Vector3(0.5, 18.0, 0.5), _mat(Color(0.35, 0.37, 0.45), 0.6))
+			_box(self, Vector3(tx, 18.4, tz), Vector3(4.0, 1.6, 0.8), _mat(Color(1.0, 0.98, 0.88), 0.4, 3.0))

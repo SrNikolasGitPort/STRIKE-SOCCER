@@ -199,9 +199,9 @@ sk("nagi_nel_flow", "nagi", "nel", "Flow de Domínio Absoluto", "Absolute Trap F
 sk("yukimiya_drag", "yukimiya", "normal", "Tesoura de Arrasto", "Drag Scissors", "dribble", 7, "shu", pattern="zigzag", duration=1.3, speed=1.55, amp=42, freq=2.6, brk=1.2)
 sk("yukimiya_gyro", "yukimiya", "normal", "Chute Giroscópico", "Gyro Shot", "shot", 7, "paan", power=0.95, loft=0.3, curve=1.0, aim=0.8)
 sk("yukimiya_sword_screw", "yukimiya", "normal", "Parafuso da Espada", "Sword Screw", "shot", 9, "kiin", power=0.9, loft=0.4, curve=-0.8, aim=0.9)
-sk("yukimiya_flow", "yukimiya", "awake", "Estado de Flow", "Flow State", "buff", 14, "gogogo", duration=6.0, speed=1.2, magnet=0.9, shot=1.15)
+sk("yukimiya_flow", "yukimiya", "awake", "Estado de Flow", "Flow State", "buff", 14, "gogogo", duration=5.0, speed=1.1, magnet=0.9, shot=1.1)
 sk("yukimiya_predator", "yukimiya", "awake", "Olhar de Predador", "Predator Eye", "vision", 12, "kiin", duration=5.0, assist=1.0, slow=0.8, omni="yukimiya", ref="cap. 217 (confirmar)")
-sk("yukimiya_emperor", "yukimiya", "awake", "Estilo Imperador do 1x1", "1-on-1 Emperor Style", "dribble", 13, "go", pattern="feint", duration=1.6, speed=1.8, amp=60, freq=2.2, brk=2.0)
+sk("yukimiya_emperor", "yukimiya", "awake", "Estilo Imperador do 1x1", "1-on-1 Emperor Style", "dribble", 16, "go", pattern="feint", duration=0.8, speed=1.05, amp=60, freq=2.2, brk=1.4)
 # ---- Charles
 sk("charles_risky_pass", "charles", "normal", "Passe Arriscado", "Passing Accuracy", "pass", 5, "hyu", speed=1.2, loft=0.04)
 sk("charles_sky_arch", "charles", "normal", "Passe Arco do Céu", "Sky Arch Pass", "pass", 8, "paan", speed=1.1, loft=0.6, curve=0.4)
@@ -251,10 +251,10 @@ sk("lorenzo_libero_pass", "don_lorenzo", "normal", "Lançamento de Líbero", "Li
 sk("lorenzo_ace_eater", "don_lorenzo", "awake", "Devorador de Ases", "Ace-Eater", "mark", 14, "gogogo", duration=5.0, radius=14.0, speed_debuff=0.7, power_debuff=0.6, silence=True, ref="apelido (sec.)")
 sk("lorenzo_libero_zone", "don_lorenzo", "awake", "Zona de Líbero", "Libero Zone", "zone", 15, "gong", radius=6.0, duration=4.5, slow=0.55, ref=ORIG)
 # ---- Kaiser
-sk("kaiser_impact", "kaiser", "normal", "Kaiser Impact", "Kaiser Impact", "shot", 6, "zudon", power=1.12, loft=0.06, aim=0.9, ref="cap. 162")
+sk("kaiser_impact", "kaiser", "normal", "Kaiser Impact", "Kaiser Impact", "shot", 6, "zudon", power=1.32, loft=0.06, aim=0.92, ref="cap. 162")
 sk("kaiser_offball", "kaiser", "normal", "Movimento Sem Bola", "Off the Ball Movements", "evade", 8, "shu", duration=1.3, speed=1.4, immune=True)
 sk("kaiser_pressure", "kaiser", "normal", "Domínio Sob Pressão", "Pressure Control", "buff", 9, "go", duration=2.5, shield=True, magnet=0.9, ref=ORIG)
-sk("kaiser_impact_evo", "kaiser", "awake", "Kaiser Impact Evoluído", "Evolved Kaiser Impact", "shot", 12, "zudon", power=1.4, loft=0.06, aim=1.0, ref=TBC)
+sk("kaiser_impact_evo", "kaiser", "awake", "Kaiser Impact Evoluído", "Evolved Kaiser Impact", "shot", 12, "zudon", power=1.65, loft=0.06, aim=1.0, ref=TBC)
 sk("kaiser_metavision", "kaiser", "awake", "Metavisão", "Metavision", "vision", 12, "kiin", duration=6.0, assist=1.0, slow=0.6, omni="kaiser", ref="sec. (confirmar)")
 
 # ------------------------------------------------------------------ missões Nel

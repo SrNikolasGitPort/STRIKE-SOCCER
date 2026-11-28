@@ -102,16 +102,17 @@ func _decide() -> void:
 				dir = (dir + lateral * 0.9).normalized()
 		_go(p.global_position + dir * 5.0, true)
 		var dist: float = to_goal.length()
-		if dist < Config.f("ai.shoot_range") and _shoot_hold <= 0.0 and randf() < 0.35 + difficulty * 0.4:
+		if dist < Config.f("ai.shoot_range") and _shoot_hold <= 0.0 and randf() < 0.2 + difficulty * 0.3:
 			p.set("in_wish", dir * 0.3)
 			p.set("facing", dir)
+			p.set("facing", dir.rotated(Vector3.UP, deg_to_rad(randf_range(-1.0, 1.0) * Config.f("ai.aim_error_deg"))))
 			p.set("in_shoot_held", true)
 			p.set("in_elev", 0.0 if randf() > 0.25 else randf_range(0.2, 0.45))
 			_shoot_hold = randf_range(0.35, 0.8)
 		elif opp != null and opp.global_position.distance_to(p.global_position) < 2.6 and randf() < Config.f("ai.pass_chance"):
 			p.set("in_pass", true)
-		if opp != null and opp.global_position.distance_to(p.global_position) < 2.8 and _act_t <= 0.0 and randf() < 0.3 * difficulty:
-			_act_t = 1.6
+		if opp != null and opp.global_position.distance_to(p.global_position) < 2.8 and _act_t <= 0.0 and randf() < 0.15 * difficulty:
+			_act_t = 2.4
 			p.set("in_dribble", true)
 		_maybe_skill(dist, true)
 		return
@@ -122,7 +123,7 @@ func _decide() -> void:
 		_go(lead, true)
 		if _act_t <= 0.0:
 			var holder: Node3D = _nearest_opponent()
-			if holder != null and holder.call("has_ball") and holder.global_position.distance_to(p.global_position) < 2.6 and randf() < 0.45 * difficulty:
+			if holder != null and holder.call("has_ball") and holder.global_position.distance_to(p.global_position) < 2.6 and randf() < 0.45 * difficulty * Config.f("ai.tackle_mult"):
 				_act_t = 2.2
 				p.set("in_tackle", true)
 		_maybe_skill(0.0, false)
@@ -231,10 +232,15 @@ func _keeper(delta: float) -> void:
 		else:
 			var step: float = clampf(dist_goal * 0.1, 0.0, 2.5)
 			target = Vector3(gl_x + inward * step, 0.0, clampf(bpos.z * 0.4, -half_w + 0.8, half_w - 0.8))
+	target = _clamp_box(target, own, inward)
 	var d: Vector3 = target - pp
 	d.y = 0.0
 	p.set("in_wish", d.normalized() if d.length() > 0.5 else Vector3.ZERO)
 	p.set("in_sprint", thr or d.length() > 4.0)
+	# nunca sai da área: trava a posição se passar do limite
+	var cl: Vector3 = _clamp_box(pp, own, inward)
+	if cl.distance_to(pp) > 0.01:
+		(p as Node3D).global_position = Vector3(cl.x, pp.y, cl.z)
 
 	# mergulho (lateral + pulo) quando o chute está chegando
 	if thr and t_hit < 0.5 and _dive_cd <= 0.0:
@@ -266,6 +272,13 @@ func _keeper(delta: float) -> void:
 			ball.linear_velocity = Vector3(inward * sp * 0.35, 3.0, 0.0) + side_dir * 6.0
 			ball.set_meta("last_team", team)
 			Sfx.play("impact_1", -3.0)
+
+
+func _clamp_box(v: Vector3, own: Vector3, inward: float) -> Vector3:
+	var alen: float = Config.f("field.penalty_area_length") - 0.8
+	var aw: float = Config.f("field.penalty_area_width") / 2.0 - 0.8
+	var x_in: float = clampf((v.x - own.x) * inward, 0.6, alen)
+	return Vector3(own.x + inward * x_in, v.y, clampf(v.z, -aw, aw))
 
 
 func _ball_is_ours(ball: Node, team: int) -> bool:
