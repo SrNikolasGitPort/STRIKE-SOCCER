@@ -265,7 +265,7 @@ func _run() -> void:
 	ball_n.call("reset_to", Vector3(10.5, 1.9, 0.0))
 	await _phys(3)
 	var hb: Node = h.get("ball")
-	print("  dbg2: same=%s hb=%s hr=%s body_h=%s" % [str(hb == ball_n), str((hb as Node3D).global_position if hb != null else Vector3.ZERO), str(h.call("head_range")), str(Config.f("player.body_height"))])
+	print("  dbg2: same=%s hb=%s hr=%s body_h=%s" % [str(hb == ball_n), str((hb as Node3D).global_position if hb != null else Vector3.ZERO), str(h.call("head_range")), "-"])
 	_check(bool(h.call("head_range")), "bola alta ao alcance da cabeça permite cabeceio")
 	ball_n.call("reset_to", Vector3(10.5, 0.35, 0.0))
 	await _phys(3)
