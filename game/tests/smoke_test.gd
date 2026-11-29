@@ -99,10 +99,14 @@ func _run() -> void:
 		_guard += 10
 	_match.set("_kick_wall", false)   # saque justo não deve atrapalhar o teste de passe
 	await _frames(40)
-	p = _player().global_position
-	_ball().reset_to(Vector3(p.x + 0.8, 0.4, p.z))
-	await _frames(5)
-	print("  debug passe: ctrl=%s stun=%.2f ir=%s" % [_player().controls_enabled, _player().stun_t, _player().ball_in_range()])
+	for _try: int in range(4):
+		p = _player().global_position
+		_ball().reset_to(Vector3(p.x + 0.8, 0.4, p.z))
+		await _frames(3)
+		if _player().ball_in_range():
+			break
+	var dbg_d: Vector3 = _ball().global_position - _player().global_position
+	print("  debug passe: ctrl=%s stun=%.2f ir=%s dist=%.2f ball=%s vel=%.2f" % [_player().controls_enabled, _player().stun_t, _player().ball_in_range(), Vector2(dbg_d.x, dbg_d.z).length(), str(_ball().global_position), _ball().linear_velocity.length()])
 	Input.action_press("pass")
 	await _frames(3)
 	Input.action_release("pass")
