@@ -293,4 +293,4 @@ func _run() -> void:
 
 func _phys(n: int) -> void:
 	for _i: int in range(n):
-		await get_tree().physics_frame
+		await physics_frame
