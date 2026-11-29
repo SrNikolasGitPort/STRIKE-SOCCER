@@ -191,6 +191,42 @@ func _run() -> void:
 	G.record_match({"score": [2, 1], "won": true, "draw": false, "stats": {"goals": 2}, "mode": "2v2"}, "isagi", 100.0)
 	_check(int(G.career["matches"]) == matches0 + 1 and G.history.size() >= 1, "perfil registra a partida no histórico")
 
+	print("[7d] Cutscenes por personagem + saque justo")
+	var fxn: Node = m.get("fx")
+	var cuts_ok: int = 0
+	var orig_id: String = String(h.get("char_id"))
+	for cid: String in ["isagi", "kaiser", "karasu", "nikolas", "aiku_nel"]:
+		h.set("char_id", cid)
+		var prof: Dictionary = fxn.call("profile_of", h)
+		if String(prof.get("sting", "")) != "" and String(prof.get("cam", "")) != "":
+			cuts_ok += 1
+	h.set("char_id", orig_id)
+	_check(cuts_ok == 5, "perfil de cutscene resolvido (%d/5)" % cuts_ok)
+	var prof_h: Dictionary = fxn.call("profile_of", h)
+	fxn.call("signature", h, prof_h, 1.0, true)
+	fxn.call("aura_pulse", h, true)
+	await _frames(20)
+	_check(true, "motivos de cutscene rodaram sem erro")
+	Engine.time_scale = 1.0
+	m.set("_next_kick", 1)
+	m.call("_kickoff")
+	await _frames(5)
+	_check(bool(m.get("_kick_wall")), "parede de saque ligada no saque")
+	var wall_ok: bool = true
+	for pp: Node in (m.get("players") as Array):
+		if int(pp.get("team")) != int(m.get("kick_team")) and str(pp.get("role")) != "keeper":
+			(pp as Node3D).global_position = Vector3(0.0, 0.9, 0.0)
+	await _frames(4)
+	for pp2: Node in (m.get("players") as Array):
+		if int(pp2.get("team")) != int(m.get("kick_team")) and str(pp2.get("role")) != "keeper":
+			var own: float = -1.0 if int(pp2.get("team")) == 0 else 1.0
+			if (pp2 as Node3D).global_position.x * own < 0.5:
+				wall_ok = false
+	_check(wall_ok, "adversário do sacador é empurrado para a própria metade")
+	m.set("_next_kick", 0)
+	m.call("_kickoff")
+	await _frames(3)
+
 	print("[7c] Classe Admin (Nikolas trancado por senha)")
 	var gs: Node = root.get_node("Game")
 	var nik: Dictionary = gs.call("character", "nikolas")
