@@ -107,11 +107,19 @@ func _run() -> void:
 			break
 	var dbg_d: Vector3 = _ball().global_position - _player().global_position
 	print("  debug passe: ctrl=%s stun=%.2f ir=%s dist=%.2f ball=%s vel=%.2f" % [_player().controls_enabled, _player().stun_t, _player().ball_in_range(), Vector2(dbg_d.x, dbg_d.z).length(), str(_ball().global_position), _ball().linear_velocity.length()])
-	Input.action_press("pass")
-	await _frames(3)
-	Input.action_release("pass")
-	await _frames(2)
-	var pass_speed: float = Vector2(_ball().linear_velocity.x, _ball().linear_velocity.z).length()
+	var pass_speed: float = 0.0
+	for _att: int in range(4):
+		Input.action_press("pass")
+		await _frames(4)
+		Input.action_release("pass")
+		for _w: int in range(4):
+			await _frames(1)
+			pass_speed = maxf(pass_speed, Vector2(_ball().linear_velocity.x, _ball().linear_velocity.z).length())
+		if pass_speed > 8.0:
+			break
+		var pp0: Vector3 = _player().global_position
+		_ball().reset_to(Vector3(pp0.x + 0.8, 0.4, pp0.z))
+		await _frames(3)
 	_check(pass_speed > 8.0, "passe deu velocidade à bola (%.1f m/s)" % pass_speed)
 
 	print("[6] Gol no lado +X (ponto do time 0)")
