@@ -23,6 +23,8 @@ var _radial: bool = false
 var _half_l: float = 40.0
 var _half_w: float = 23.0
 var _cell_scale: float = 1.0
+var _vec_mesh: ImmediateMesh = null
+var _vec_node: MeshInstance3D = null
 
 
 func setup(target: Node3D, config: Dictionary, duration: float) -> void:
@@ -87,6 +89,20 @@ func _ready() -> void:
 	_light.position = Vector3(0.0, 14.0, 0.0)
 	add_child(_light)
 	global_position = Vector3.ZERO
+	if bool(cfg.get("vectors", false)):
+		_vec_mesh = ImmediateMesh.new()
+		_vec_node = MeshInstance3D.new()
+		_vec_node.mesh = _vec_mesh
+		var vm: StandardMaterial3D = StandardMaterial3D.new()
+		vm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		vm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		vm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		vm.vertex_color_use_as_albedo = true
+		vm.no_depth_test = true
+		_vec_node.material_override = vm
+		_vec_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_vec_node.extra_cull_margin = 200.0
+		add_child(_vec_node)
 
 
 func _build_motifs() -> void:
@@ -169,6 +185,8 @@ func _process(delta: float) -> void:
 	_floor_mat.set_shader_parameter("open_amt", open_amt)
 	_floor_mat.set_shader_parameter("power", power)
 	_light.light_energy = 1.6 * power * open_k
+	if _vec_mesh != null:
+		_draw_vectors(open_amt)
 	for m: Dictionary in _motifs:
 		m["ang"] = float(m["ang"]) + float(m["spd"]) * delta
 		var h: float = fmod(float(m["h"]) + _t * float(m["rise"]) * 3.0, 18.0)
@@ -180,3 +198,33 @@ func _process(delta: float) -> void:
 		mat.albedo_color.a = fade * 0.85 * open_amt * (0.75 + 0.25 * sin(_t * 3.0 + float(m["ph"])))
 	if _t >= life:
 		queue_free()
+
+
+## Linhas vetoriais (Meta-Visão 8D): bola ↔ jogadores e bola ↔ gols, pulsando em azul-gélido.
+func _draw_vectors(open_amt: float) -> void:
+	_vec_mesh.clear_surfaces()
+	if follow == null or not is_instance_valid(follow):
+		return
+	var ball: Node3D = follow.get("ball") as Node3D
+	if ball == null:
+		return
+	var bp: Vector3 = Vector3(ball.global_position.x, 0.25, ball.global_position.z)
+	var pulse: float = 0.55 + 0.25 * sin(_t * 6.0)
+	_vec_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	for n: Node in get_tree().get_nodes_in_group("players"):
+		if not (n is Node3D):
+			continue
+		var pp: Vector3 = Vector3((n as Node3D).global_position.x, 0.25, (n as Node3D).global_position.z)
+		var same: bool = int(n.get("team")) == int(follow.get("team"))
+		var col: Color = Color(0.5, 0.92, 1.0, pulse * open_amt) if same else Color(1.0, 0.45, 0.5, pulse * 0.7 * open_amt)
+		_vec_mesh.surface_set_color(col)
+		_vec_mesh.surface_add_vertex(bp)
+		_vec_mesh.surface_set_color(col)
+		_vec_mesh.surface_add_vertex(pp)
+	var goal_col: Color = Color(1.0, 0.95, 0.6, pulse * open_amt)
+	for g: Vector3 in [follow.get("attack_goal") as Vector3, follow.get("own_goal") as Vector3]:
+		_vec_mesh.surface_set_color(goal_col)
+		_vec_mesh.surface_add_vertex(bp)
+		_vec_mesh.surface_set_color(goal_col)
+		_vec_mesh.surface_add_vertex(Vector3(g.x, 0.25, g.z))
+	_vec_mesh.surface_end()

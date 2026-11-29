@@ -191,7 +191,7 @@ func _build_offline_teams() -> void:
 	var used: Array = [Game.selected_char]
 	var base_ids: Array = []
 	for cid: Variant in Game.char_order():
-		if not Game.is_evolution(String(cid)):
+		if not Game.is_evolution(String(cid)) and not Game.is_admin_char(String(cid)):
 			base_ids.append(String(cid))
 	var human_id: String = Game.selected_char
 	if Game.character(human_id).is_empty() or not Game.is_unlocked(human_id):

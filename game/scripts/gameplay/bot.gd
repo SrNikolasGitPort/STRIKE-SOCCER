@@ -153,9 +153,11 @@ func _maybe_skill(dist_goal: float, carrying: bool) -> void:
 	if randf() > Config.f("ai.skill_chance") * (0.5 + difficulty):
 		return
 	var awakened: bool = bool(p.get("awakened"))
-	var slots: Array = [0, 1, 2]
+	var n_norm: int = (p.get("skill_ids") as Array).size()
+	var slots: Array = range(n_norm)
 	if awakened:
-		slots.append_array([3, 4, 5])
+		for k: int in range((p.get("awake_ids") as Array).size()):
+			slots.append(n_norm + k)
 	slots.shuffle()
 	for s: int in slots:
 		var sid: String = String(p.call("skill_at", s))

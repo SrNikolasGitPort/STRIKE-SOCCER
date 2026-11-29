@@ -43,7 +43,7 @@ var in_jump: bool = false
 var _key_elev: float = 0.0
 var in_elev: float = 0.0                # 0..1: elevação do chute (mira para cima)
 var aim_lock: bool = false              # trava de mira (shift lock): corpo sempre olha para a mira
-var in_skill: Array[bool] = [false, false, false, false, false, false]
+var in_skill: Array[bool] = [false, false, false, false, false, false, false, false]
 var cam_side: float = 1.0
 
 var stamina: float = 100.0
@@ -233,16 +233,16 @@ func _aura_color() -> Color:
 
 
 func cooldown_left(slot: int) -> float:
-	var ids: Array = skill_ids if slot < 3 else awake_ids
-	var i: int = slot if slot < 3 else slot - 3
+	var ids: Array = skill_ids if slot < skill_ids.size() else awake_ids
+	var i: int = slot if slot < skill_ids.size() else slot - skill_ids.size()
 	if i >= ids.size():
 		return -1.0
 	return float(cooldowns.get(String(ids[i]), 0.0))
 
 
 func skill_at(slot: int) -> String:
-	var ids: Array = skill_ids if slot < 3 else awake_ids
-	var i: int = slot if slot < 3 else slot - 3
+	var ids: Array = skill_ids if slot < skill_ids.size() else awake_ids
+	var i: int = slot if slot < skill_ids.size() else slot - skill_ids.size()
 	if i >= ids.size():
 		return ""
 	return String(ids[i])
@@ -251,7 +251,7 @@ func skill_at(slot: int) -> String:
 func try_skill(slot: int) -> bool:
 	if stun_t > 0.0 or silence_t > 0.0 or _gcd > 0.0:
 		return false
-	if slot >= 3 and not awakened:
+	if slot >= skill_ids.size() and not awakened:
 		return false
 	var sid: String = skill_at(slot)
 	if sid == "" or float(cooldowns.get(sid, 0.0)) > 0.0:
@@ -475,7 +475,7 @@ func _read_human_input() -> void:
 		cam_elev = float(rig.call("look_up"))
 	in_elev = maxf(_key_elev, cam_elev)
 	aim_lock = rig != null and bool(rig.get("locked"))
-	for i: int in range(6):
+	for i: int in range(8):
 		in_skill[i] = Input.is_action_just_pressed("skill_%d" % (i + 1))
 
 
@@ -492,7 +492,7 @@ func _physics_process(delta: float) -> void:
 		in_sprint = false
 		in_pass = false
 		in_jump = false
-		for i: int in range(6):
+		for i: int in range(8):
 			in_skill[i] = false
 	if stun_t > 0.0:
 		in_wish = Vector3.ZERO
@@ -506,7 +506,7 @@ func _physics_process(delta: float) -> void:
 		wish = wish.normalized()
 	var moving: bool = wish.length() > 0.1
 
-	for i: int in range(6):
+	for i: int in range(8):
 		if in_skill[i]:
 			try_skill(i)
 			in_skill[i] = false

@@ -1,0 +1,54 @@
+{
+  "id": "nikolas",
+  "name": "Nikolas",
+  "full_name": "Nikolas Antony",
+  "rarity": "world_class",
+  "position": "Meia-Atacante (Admin)",
+  "bio": "CLASSE ADMIN. Ambidestria 100%: nenhuma jogada tem pé fraco, chuta, passa e dribla com as duas pernas sem perder força, precisão ou tempo. Joga como um engenheiro: calcula o colapso da defesa antes dele acontecer.",
+  "stats": {
+    "chute": 93,
+    "velocidade": 90,
+    "aceleracao": 90,
+    "drible": 93,
+    "passe": 91,
+    "defesa": 86,
+    "fisico": 88,
+    "visao": 97
+  },
+  "number": 1,
+  "base_id": null,
+  "original": false,
+  "visual": {
+    "hair": "short",
+    "hair_color": "#0E1A33",
+    "hair_accent": "#7FE9FF",
+    "eye_color": "#5CE1FF",
+    "eye_color2": "",
+    "skin": "#EBC09A",
+    "aura": "#2B6BFF",
+    "glasses": false,
+    "kit": {
+      "id": "admin",
+      "main": "#071225",
+      "sec": "#7FE9FF",
+      "shorts": "#03060F",
+      "pattern": "sash",
+      "team": "Classe Admin"
+    }
+  },
+  "skills": [
+    "nikolas_collapse",
+    "nikolas_zigzag",
+    "nikolas_vector",
+    "nikolas_meta8d"
+  ],
+  "awakening": [
+    "nikolas_singularity",
+    "nikolas_route",
+    "nikolas_zigabs",
+    "nikolas_domain"
+  ],
+  "evolution": null,
+  "admin": true,
+  "average": 91.0
+}

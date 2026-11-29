@@ -191,6 +191,15 @@ func _run() -> void:
 	G.record_match({"score": [2, 1], "won": true, "draw": false, "stats": {"goals": 2}, "mode": "2v2"}, "isagi", 100.0)
 	_check(int(G.career["matches"]) == matches0 + 1 and G.history.size() >= 1, "perfil registra a partida no histórico")
 
+	print("[7c] Classe Admin (Nikolas trancado por senha)")
+	var gs: Node = root.get_node("Game")
+	var nik: Dictionary = gs.call("character", "nikolas")
+	_check(not nik.is_empty(), "Nikolas existe nos dados")
+	_check((nik.get("skills", []) as Array).size() == 4 and (nik.get("awakening", []) as Array).size() == 4, "Nikolas tem 4 skills + 4 de Despertar")
+	_check(not bool(gs.call("is_unlocked", "nikolas")), "Nikolas começa trancado (mesmo com dev.unlock_all)")
+	_check(not bool(gs.call("try_admin_password", "senha-errada")), "senha errada não destrava")
+	_check(not bool(gs.call("is_unlocked", "nikolas")), "continua trancado após senha errada")
+
 	print("[8] Fim")
 	Engine.time_scale = 1.0
 	m.set("time_left", 0.05)

@@ -12,5 +12,6 @@
   "barou":     {"a": "#4A0A12", "b": "#FF3B3B", "motif": "diamond", "pattern": 0, "cells": 14, "radius": 11.0},
   "shidou":    {"a": "#8A1252", "b": "#FFD84D", "motif": "diamond", "pattern": 0, "cells": 14, "radius": 11.0},
   "rin":       {"a": "#0B4B52", "b": "#2AE0C9", "motif": "diamond", "pattern": 0, "cells": 14, "radius": 11.0},
+  "nikolas":   {"a": "#04112E", "b": "#7FE9FF", "motif": "diamond", "pattern": 0, "cells": 22, "radius": 12.0, "vectors": true},
   "sae":       {"a": "#7A2A55", "b": "#FFC2E0", "motif": "circle",  "pattern": 0, "cells": 14, "radius": 11.0}
 }

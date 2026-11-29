@@ -27,6 +27,7 @@ def err(msg: str) -> None:
 
 TARGET_MEAN = {"raro": 64.0, "epico": 70.0, "lendario": 75.0, "mitico": 80.0, "world_class": 86.0}
 NEL_MEAN = 88.0
+ADMIN_MEAN = 91.0
 GOAT_MEAN = 82.0
 CAPS = {  # limites de balanceamento por parâmetro (todas as categorias)
     "power": 1.3, "speed": 1.8, "duration": 6.0, "knock": 5.0, "stun": 1.5, "radius": 7.0,
@@ -36,7 +37,9 @@ BUFF_CAPS = {"shot": 1.3, "speed": 1.25, "magnet": 1.0}
 
 def balance_stats(c: dict) -> None:
     """Mantém a identidade (pontos fortes/fracos) mas ajusta a média da carta ao alvo da raridade."""
-    if c["base_id"] is None:
+    if c.get("admin"):
+        target = ADMIN_MEAN
+    elif c["base_id"] is None:
         target = TARGET_MEAN[c["rarity"]]
     else:
         target = GOAT_MEAN if c["id"].endswith("_goat") else NEL_MEAN
@@ -54,6 +57,9 @@ def balance_stats(c: dict) -> None:
 def balance_skill(s: dict) -> None:
     p = s["params"]
     for k, cap in CAPS.items():
+        if k == "duration" and s["effect"] == "vision":
+            p[k] = min(p[k], 9.0)
+            continue
         if k in p and isinstance(p[k], (int, float)) and not (k == "speed" and s["effect"] in ("buff", "steal", "pass")):
             p[k] = min(p[k], cap)
     if s["effect"] == "buff":
@@ -92,13 +98,17 @@ def main() -> int:
         for sid in c["skills"] + c["awakening"]:
             if sid not in skill_ids:
                 err(f"{c['id']}: skill inexistente {sid}")
-        if len(c["skills"]) != 3:
-            err(f"{c['id']}: deve ter 3 skills normais (tem {len(c['skills'])})")
-        n_aw = len(c["awakening"])
-        if c["base_id"] is None and n_aw not in (2, 3):
-            err(f"{c['id']}: Despertar base deve ter 2 ou 3 skills (tem {n_aw})")
-        if c["base_id"] is not None and n_aw != 3:
-            err(f"{c['id']}: Despertar Nel/GOAT deve ter 3 skills (tem {n_aw})")
+        if c.get("admin"):
+            if len(c["skills"]) != 4 or len(c["awakening"]) != 4:
+                err(f"{c['id']}: Classe Admin deve ter 4 skills normais e 4 de Despertar")
+        else:
+            if len(c["skills"]) != 3:
+                err(f"{c['id']}: deve ter 3 skills normais (tem {len(c['skills'])})")
+            n_aw = len(c["awakening"])
+            if c["base_id"] is None and n_aw not in (2, 3):
+                err(f"{c['id']}: Despertar base deve ter 2 ou 3 skills (tem {n_aw})")
+            if c["base_id"] is not None and n_aw != 3:
+                err(f"{c['id']}: Despertar Nel/GOAT deve ter 3 skills (tem {n_aw})")
         vals = list(c["stats"].values())
         avg = sum(vals) / len(vals)
         lo, hi = RANGES[c["rarity"]]

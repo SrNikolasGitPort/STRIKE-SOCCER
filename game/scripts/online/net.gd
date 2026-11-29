@@ -433,7 +433,7 @@ func _read_buttons_edges() -> int:
 		b |= 4
 	if Input.is_action_just_pressed("jump"):
 		b |= 8
-	for i: int in range(6):
+	for i: int in range(8):
 		if Input.is_action_just_pressed("skill_%d" % (i + 1)):
 			b |= 16 << i
 	return b
@@ -498,7 +498,7 @@ func rpc_input(wx: float, wz: float, ax: float, az: float, bits: int, elev: floa
 			p.set("aim_lock", bits & 8192 != 0)
 			p.set("in_elev", clampf(elev, 0.0, 1.0))
 			var arr: Array[bool] = p.get("in_skill")
-			for s: int in range(6):
+			for s: int in range(8):
 				if bits & (16 << s) != 0:
 					arr[s] = true
 
@@ -518,7 +518,7 @@ func _send_snapshot() -> void:
 		flat.append_array([pos.x, pos.y, pos.z, atan2(-f.x, -f.z), float(p.get("stun_t"))])
 		if i < roster.size() and int(roster[i]["peer"]) > 1:
 			var info: PackedFloat32Array = PackedFloat32Array([float(p.get("stamina")), float(p.get("flow")), float(p.get("awake_left")), 1.0 if bool(p.get("awakened")) else 0.0])
-			for s: int in range(6):
+			for s: int in range(8):
 				info.append(float(p.call("cooldown_left", s)))
 			extra[i] = info
 	rpc("rpc_snap", flat, extra)
@@ -551,7 +551,7 @@ func rpc_snap(flat: PackedFloat32Array, extra: Dictionary) -> void:
 			if was and info[3] < 0.5:
 				p.call("end_awakening")
 			var cds: Dictionary = {}
-			for s: int in range(6):
+			for s: int in range(8):
 				var sid: String = String(p.call("skill_at", s))
 				if sid != "":
 					cds[sid] = info[4 + s]

@@ -7,7 +7,7 @@ const ACTIONS: PackedStringArray = [
 	"move_left", "move_right", "move_forward", "move_back",
 	"sprint", "shoot", "pass", "jump", "aim_up", "aim_down", "lock", "reset_ball", "toggle_quality", "pause", "awaken_test",
 	"dribble", "tackle", "awaken", "cam_left", "cam_right", "cam_up", "cam_down",
-	"skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6",
+	"skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6", "skill_7", "skill_8",
 ]
 
 
@@ -41,9 +41,9 @@ func _ready() -> void:
 	_key("awaken_test", KEY_T)
 	_key("awaken", KEY_G)
 	_key("awaken", KEY_V)
-	var skill_keys: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
-	var alt_keys: Array[Key] = [KEY_J, KEY_K, KEY_L, KEY_U, KEY_I, KEY_O]
-	for i: int in range(6):
+	var skill_keys: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8]
+	var alt_keys: Array[Key] = [KEY_J, KEY_K, KEY_L, KEY_U, KEY_I, KEY_O, KEY_Y, KEY_H]
+	for i: int in range(8):
 		_key("skill_%d" % (i + 1), skill_keys[i])
 		_key("skill_%d" % (i + 1), alt_keys[i])
 

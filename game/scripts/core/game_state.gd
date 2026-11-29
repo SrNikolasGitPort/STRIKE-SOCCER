@@ -25,6 +25,11 @@ var online_roster: Array = []
 var online_size: int = 2
 
 # Progressão / configurações (salvas)
+# Classe Admin: só o hash salgado da senha fica no código (a senha em si nunca é gravada).
+const ADMIN_SALT: String = "swawa:admin:v1:"
+const ADMIN_HASH: String = "b2b252d51dc01ec902d1f94452e9af30514c654f7c309c5ab843dc9536551730"
+var admin_unlocked: bool = false
+
 var coins: int = 300
 var xp: int = 0
 var player_name: String = "Jogador"
@@ -157,7 +162,29 @@ func dev_unlock_all() -> bool:
 	return Config.f("dev.unlock_all") > 0.5
 
 
+func is_admin_char(cid: String) -> bool:
+	return bool(character(cid).get("admin", false))
+
+
+func _admin_token() -> String:
+	return (ADMIN_HASH + "|ok").sha256_text()
+
+
+## Confere a senha da Classe Admin sem nunca guardá-la; devolve true e libera o personagem se correta.
+func try_admin_password(pw: String) -> bool:
+	var h: String = (ADMIN_SALT + pw).sha256_text()
+	for _i: int in range(4000):
+		h = (h + ADMIN_SALT).sha256_text()
+	if h == ADMIN_HASH:
+		admin_unlocked = true
+		save_game()
+		return true
+	return false
+
+
 func is_unlocked(cid: String) -> bool:
+	if is_admin_char(cid):
+		return admin_unlocked   # nem o dev.unlock_all abre a Classe Admin
 	if dev_unlock_all():
 		return true
 	if is_evolution(cid):
@@ -307,6 +334,7 @@ func save_game() -> void:
 	cf.set_value("p", "friends", friends)
 	cf.set_value("p", "selected", selected_char)
 	cf.set_value("p", "google", google_user)
+	cf.set_value("p", "adm", _admin_token() if admin_unlocked else "")
 	cf.set_value("p", "profile", profile)
 	cf.set_value("p", "custom", custom)
 	cf.set_value("p", "career", career)
@@ -328,6 +356,9 @@ func load_game() -> void:
 	friends = cf.get_value("p", "friends", [])
 	selected_char = String(cf.get_value("p", "selected", "isagi"))
 	google_user = cf.get_value("p", "google", {})
+	admin_unlocked = String(cf.get_value("p", "adm", "")) == _admin_token()
+	if is_admin_char(selected_char) and not admin_unlocked:
+		selected_char = "isagi"
 	var pr: Variant = cf.get_value("p", "profile", {})
 	if pr is Dictionary:
 		for k: Variant in (pr as Dictionary):

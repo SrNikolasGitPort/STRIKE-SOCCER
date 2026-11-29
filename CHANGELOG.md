@@ -5,6 +5,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## 1.0.0-beta (tag única)
 
 ### Ajustes pós-beta
+- Novo personagem: **Nikolas (Classe Admin)**, trancado por senha, com Ambidestria, 4 skills + 4 de Despertar e Meta-Visão 8D.
 - Botão de drible: só pedalada (sem zigzag). Skills de drible seguem com variações.
 - Câmera para cima = chute alto (chute normal, skills de chute e tiros múltiplos).
 - Campo maior (80x46) com arquibancadas, placas, refletores e marcações novas.

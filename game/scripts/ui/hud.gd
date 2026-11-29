@@ -62,7 +62,7 @@ func _ready() -> void:
 	pause.focus_mode = Control.FOCUS_NONE
 	root.add_child(pause)
 
-	for i: int in range(6):
+	for i: int in range(8):
 		_make_slot(root, i)
 
 	set_score(0, 0)
@@ -74,11 +74,11 @@ func _is_touch() -> bool:
 
 
 ## No toque, as skills ficam entre o joystick (esquerda) e os botões (direita), sem sobrepor.
-func _slot_size() -> float:
+func _slot_size(cnt: int = 6) -> float:
 	var w: float = get_viewport().get_visible_rect().size.x
 	if _is_touch():
-		return clampf((w - 810.0 - 52.0) / 6.0, 46.0, 70.0)
-	return clampf(w / 15.0, 54.0, 88.0)
+		return clampf((w - 810.0 - 52.0) / float(cnt), 40.0, 70.0)
+	return clampf(w / (float(cnt) * 2.5), 48.0, 88.0)
 
 
 func _slot_shift() -> float:
@@ -230,8 +230,26 @@ func set_time(seconds_left: float) -> void:
 
 func bind_player(p: Node) -> void:
 	_player = p
-	for i: int in range(6):
+	for i: int in range(8):
 		_slots[i]["sid"] = "?"
+	_layout_slots(int((p.get("skill_ids") as Array).size()), int((p.get("awake_ids") as Array).size()))
+
+
+## Reposiciona os slots conforme o personagem (3+3 normal; 4+4 Classe Admin).
+func _layout_slots(n: int, na: int) -> void:
+	var cnt: int = clampi(n + na, 1, 8)
+	var size: float = _slot_size(cnt)
+	var gap: float = 6.0
+	var total: float = float(cnt) * size + float(cnt - 1) * gap + 22.0
+	for i: int in range(_slots.size()):
+		var panel: Panel = _slots[i]["panel"]
+		var gg: float = 22.0 if i >= n else 0.0
+		var x: float = -total / 2.0 + float(i) * (size + gap) + gg + _slot_shift()
+		_place(panel, Control.PRESET_CENTER_BOTTOM, Vector2(x, -size - 14.0), Vector2(size, size))
+	if _flow_bar != null:
+		_place(_flow_bar, Control.PRESET_CENTER_BOTTOM, Vector2(-total / 2.0 + _slot_shift(), -size - 52.0), Vector2(total, 24.0))
+	if _awake_label != null:
+		_place(_awake_label, Control.PRESET_CENTER_BOTTOM, Vector2(-total / 2.0 + _slot_shift(), -size - 52.0), Vector2(total, 24.0))
 
 
 func set_locked(on: bool) -> void:
@@ -269,8 +287,9 @@ func update_bars(stamina_ratio: float, charge: float, charging: bool) -> void:
 		_flow_bar.value = float(_player.get("flow")) / fmax
 		_set_fill(_flow_bar, Color(0.6, 0.4, 1.0))
 		_awake_label.text = "%s %d%%" % [Game.t("FLUXO", "FLOW"), int(float(_player.get("flow")) / fmax * 100.0)]
-	for i: int in range(6):
-		_update_slot(i, awake)
+	var n_norm: int = int((_player.get("skill_ids") as Array).size())
+	for i: int in range(8):
+		_update_slot(i, awake, n_norm)
 
 
 func _set_fill(bar: ProgressBar, color: Color) -> void:
@@ -279,7 +298,7 @@ func _set_fill(bar: ProgressBar, color: Color) -> void:
 		(sb as StyleBoxFlat).bg_color = color
 
 
-func _update_slot(i: int, awake: bool) -> void:
+func _update_slot(i: int, awake: bool, n_norm: int) -> void:
 	var slot: Dictionary = _slots[i]
 	var sid: String = String(_player.call("skill_at", i))
 	var panel: Panel = slot["panel"]
@@ -292,10 +311,10 @@ func _update_slot(i: int, awake: bool) -> void:
 		else:
 			var eff: String = String(Game.skill(sid).get("effect", "shot"))
 			icon.texture = load("res://assets/textures/icons/skill_" + eff + ".png")
-	panel.visible = sid != "" or i < 3
+	panel.visible = sid != "" or i < n_norm
 	var left: float = float(_player.call("cooldown_left", i))
 	var cd: Label = slot["cd"]
-	var usable: bool = sid != "" and (i < 3 or awake)
+	var usable: bool = sid != "" and (i < n_norm or awake)
 	cd.text = "%.0f" % ceilf(left) if left > 0.05 and usable else ""
 	panel.modulate = Color(1, 1, 1, 1.0 if usable and left <= 0.05 else 0.45)
 

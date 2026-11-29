@@ -12,7 +12,7 @@
     "epico": ["zantetsu", "otoya", "bachira", "hiori"],
     "lendario": ["aiku", "kunigami", "karasu", "reo", "nagi"],
     "mitico": ["yukimiya", "charles", "barou", "shidou", "rin"],
-    "world_class": ["sae", "don_lorenzo", "kaiser"]
+    "world_class": ["sae", "don_lorenzo", "kaiser", "nikolas"]
   },
   "forced_world_class": {
     "rule": "Toda versao NEL e o Igaguri GOAT sao World Class independente do personagem base.",

@@ -147,6 +147,9 @@ func _card(id: String) -> Control:
 		dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(dark)
 		var lock_text: String = "🔒" if Game.is_evolution(id) else "🪙 %d" % Game.cost_of(id)
+		if Game.is_admin_char(id):
+			lock_text = "🔒 ADMIN"
+			dark.color = Color(0, 0, 0, 0.88)
 		var lk: Label = Kit.label(lock_text, 22, Kit.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		lk.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 		lk.offset_left = -60.0
@@ -167,6 +170,10 @@ func _show_detail(id: String) -> void:
 		c.queue_free()
 	var c: Dictionary = Game.character(id)
 	if c.is_empty():
+		return
+	if Game.is_admin_char(id) and not Game.is_unlocked(id):
+		_show_admin_lock(id)
+		_rebuild_grid()
 		return
 	var rar: String = String(c.get("rarity", "raro"))
 	var rc: Color = Config.rarity_color(rar)
@@ -210,6 +217,36 @@ func _show_detail(id: String) -> void:
 		buy.disabled = not Game.can_buy(id)
 		_detail.add_child(buy)
 	_rebuild_grid()
+
+
+## Classe Admin: trancada por senha (nada do personagem é revelado antes de destravar).
+func _show_admin_lock(id: String) -> void:
+	var accent: Color = Color(0.5, 0.9, 1.0)
+	_detail.add_child(Kit.label("🔒", 64, accent, HORIZONTAL_ALIGNMENT_CENTER))
+	_detail.add_child(Kit.label("CLASSE ADMIN", 34, accent))
+	var info: Label = Kit.label(Game.t("Personagem trancado. Digite a senha para liberar.", "Locked character. Enter the password to unlock."), 17, Color(0.85, 0.92, 1.0))
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size = Vector2(300, 0)
+	_detail.add_child(info)
+	var field: LineEdit = LineEdit.new()
+	field.secret = true
+	field.placeholder_text = Game.t("Senha", "Password")
+	field.custom_minimum_size = Vector2(260, 48)
+	field.add_theme_font_size_override("font_size", 22)
+	_detail.add_child(field)
+	var status: Label = Kit.label("", 16, Color(1.0, 0.5, 0.5))
+	var attempt: Callable = func() -> void:
+		var pw: String = field.text
+		field.text = ""
+		if Game.try_admin_password(pw):
+			Sfx.play("coin")
+			_show_detail(id)
+		else:
+			Sfx.play("ui_error")
+			status.text = Game.t("Senha incorreta.", "Wrong password.")
+	field.text_submitted.connect(func(_t: String) -> void: attempt.call())
+	_detail.add_child(Kit.button(Game.t("Destravar", "Unlock"), attempt, Vector2(260, 56), 24))
+	_detail.add_child(status)
 
 
 func _on_play(id: String) -> void:

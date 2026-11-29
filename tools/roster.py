@@ -21,6 +21,7 @@ KITS = {
     "real": dict(main="#F4F4F4", sec="#D4AF37", shorts="#F4F4F4", pattern="plain", team="Real Madrid Youth"),
     "japan": dict(main="#FFFFFF", sec="#C8102E", shorts="#FFFFFF", pattern="plain", team="Japan U-20"),
     "original": dict(main="#16161D", sec="#D4AF37", shorts="#16161D", pattern="stripes", team="Original do jogo"),
+    "admin": dict(main="#071225", sec="#7FE9FF", shorts="#03060F", pattern="sash", team="Classe Admin"),
     "goat": dict(main="#F2C94C", sec="#FFFFFF", shorts="#E03C4B", pattern="hoops", team="GOAT"),
 }
 
@@ -87,6 +88,9 @@ CHARS = [
     dict(id="kaiser", name="Kaiser", full="Michael Kaiser", rarity="world_class", pos="Atacante", kit="munchen", num=9,
          stats=(99, 88, 88, 90, 84, 60, 86, 96), hair="short", hc="#F4D35E", eyes="#2D9BF0", skin="#F4D2B6", aura="#4DA3FF",
          bio="O 'Imperador' do Bastard München. O chute de primeira mais rápido do mundo."),
+    dict(id="nikolas", name="Nikolas", full="Nikolas Antony", rarity="world_class", pos="Meia-Atacante (Admin)", kit="admin", num=1, admin=True,
+         stats=(94, 90, 90, 94, 92, 86, 88, 99), hair="short", hc="#0E1A33", hc2="#7FE9FF", eyes="#5CE1FF", skin="#EBC09A", aura="#2B6BFF",
+         bio="CLASSE ADMIN. Ambidestria 100%: nenhuma jogada tem pé fraco, chuta, passa e dribla com as duas pernas sem perder força, precisão ou tempo. Joga como um engenheiro: calcula o colapso da defesa antes dele acontecer."),
 ]
 
 # ------------------------------------------------------------------------ skills
@@ -273,6 +277,18 @@ QUESTS = {
 }
 
 
+# ------------------------------------------------------------ Nikolas (Classe Admin)
+ADM = "especificação do criador (Classe Admin)"
+sk("nikolas_collapse", "nikolas", "normal", "Cálculo de Colapso", "Collapse Shot", "shot", 8, "zudon", power=1.28, loft=0.1, curve=1.7, aim=1.0, ref=ADM)
+sk("nikolas_zigzag", "nikolas", "normal", "Engenharia em Zigue-Zague", "Zigzag Collapse", "dribble", 8, "zaa", pattern="zigzag", duration=1.8, speed=1.4, amp=34, freq=2.6, brk=1.3, ref=ADM)
+sk("nikolas_vector", "nikolas", "normal", "Interceptação Vetorial", "Vector Intercept", "steal", 9, "kiin", radius=5.2, pull=1.0, speed=1.35, ref=ADM)
+sk("nikolas_meta8d", "nikolas", "normal", "Meta-Visão 8D", "Meta-Vision 8D", "vision", 16, "kiin", duration=7.0, assist=1.0, intercept=3.5, omni="nikolas", ref=ADM)
+sk("nikolas_singularity", "nikolas", "awake", "Voleio da Singularidade", "Singularity Volley", "shot", 14, "zudon", power=1.3, loft=0.3, curve=1.9, aim=1.0, air=True, ref=ADM)
+sk("nikolas_route", "nikolas", "awake", "Colapso de Rota", "Route Collapse", "steal", 12, "zaa", radius=6.5, pull=1.0, speed=1.5, ref=ADM)
+sk("nikolas_zigabs", "nikolas", "awake", "Zigue-Zague Absoluto", "Absolute Zigzag Overdrive", "dribble", 13, "zaa", pattern="zigzag", duration=2.4, speed=1.6, amp=46, freq=3.4, brk=1.8, ref=ADM)
+sk("nikolas_domain", "nikolas", "awake", "Domínio 8D Supremo", "Supreme 8D Domain", "vision", 18, "gong", duration=9.0, assist=1.0, intercept=5.0, slow=0.6, omni="nikolas", ref=ADM)
+
+
 def stats_dict(t):
     k = ("chute", "velocidade", "aceleracao", "drible", "passe", "defesa", "fisico", "visao")
     return dict(zip(k, t))
@@ -301,6 +317,8 @@ def build_all():
             skills=sk_c.get("normal", []), awakening=sk_c.get("awake", []),
             evolution=None,
         )
+        if c.get("admin"):
+            base["admin"] = True
         nel_kind = c.get("nel")
         if nel_kind:
             nid = c["id"] + ("_goat" if nel_kind == "goat" else "_nel")

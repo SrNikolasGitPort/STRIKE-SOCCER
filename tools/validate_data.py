@@ -26,7 +26,7 @@ DATA = GAME / "data"
 ROSTER = {
     "isagi", "bachira", "kunigami", "chigiri", "zantetsu", "barou", "shidou", "rin",
     "nagi", "reo", "aiku", "karasu", "hiori", "otoya", "igaguri", "sae", "kaiser",
-    "don_lorenzo", "charles", "yukimiya",
+    "don_lorenzo", "charles", "yukimiya", "nikolas",
 }
 EXPECTED_COLORS = {
     "raro": "#2F80ED",
