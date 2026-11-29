@@ -6,6 +6,7 @@ var _radius: float
 var _magnus_k: float
 var _max_speed: float
 var _trail: MeshInstance3D
+var _fx_trail: CPUParticles3D
 
 
 func _ready() -> void:
@@ -44,6 +45,7 @@ func _ready() -> void:
 	mat.roughness = 0.55
 	visual.material_override = mat
 	add_child(visual)
+	_build_trail()
 
 	# Marcador de "gomos" escuros para a rotação ficar legível.
 	for i: int in range(6):
@@ -69,12 +71,69 @@ func _ready() -> void:
 		add_child(patch)
 
 
-func _physics_process(_delta: float) -> void:
+func _build_trail() -> void:
+	_fx_trail = CPUParticles3D.new()
+	_fx_trail.amount = 48
+	_fx_trail.lifetime = 0.5
+	_fx_trail.local_coords = false
+	_fx_trail.emitting = false
+	_fx_trail.direction = Vector3.UP
+	_fx_trail.spread = 180.0
+	_fx_trail.initial_velocity_min = 0.0
+	_fx_trail.initial_velocity_max = 0.4
+	_fx_trail.gravity = Vector3.ZERO
+	_fx_trail.color = Color(1.0, 1.0, 1.0, 0.8)
+	var ramp: Gradient = Gradient.new()
+	ramp.set_color(0, Color(1.0, 1.0, 1.0, 0.9))
+	ramp.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	_fx_trail.color_ramp = ramp
+	var curve: Curve = Curve.new()
+	curve.add_point(Vector2(0.0, 1.0))
+	curve.add_point(Vector2(1.0, 0.1))
+	_fx_trail.scale_amount_curve = curve
+	var q: QuadMesh = QuadMesh.new()
+	q.size = Vector2(0.55, 0.55)
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = true
+	if ResourceLoader.exists("res://assets/textures/vfx/glow.png"):
+		m.albedo_texture = load("res://assets/textures/vfx/glow.png") as Texture2D
+	q.material = m
+	_fx_trail.mesh = q
+	add_child(_fx_trail)
+
+
+## Rastro luminoso: aparece em chutes fortes/curvos, na cor do chutador.
+func _update_trail() -> void:
+	if _fx_trail == null:
+		return
+	var sp: float = linear_velocity.length()
+	var curved: float = clampf(absf(angular_velocity.y) / 30.0, 0.0, 1.0)
+	_fx_trail.emitting = sp > 13.0 or (sp > 8.0 and curved > 0.4)
+	if _fx_trail.emitting:
+		var base: Color = get_meta("trail_color", Color(1.0, 1.0, 1.0)) as Color
+		_fx_trail.color = Color(base.r, base.g, base.b, clampf(0.45 + sp / 40.0 + curved * 0.3, 0.0, 1.0))
+		_fx_trail.amount = int(32.0 + 48.0 * curved)
+
+
+func _physics_process(delta: float) -> void:
+	_update_trail()
 	# Efeito (Magnus simplificado): só o giro vertical (curva lateral) gera força.
 	var v: Vector3 = linear_velocity
 	var spin_y: float = angular_velocity.y
 	if v.length() > 1.0 and absf(spin_y) > 0.5:
 		apply_central_force(Vector3(0.0, spin_y, 0.0).cross(v) * _magnus_k)
+	# Arrasto quadrático no ar + resistência de rolagem no chão (bola corre mais natural).
+	var sp: float = linear_velocity.length()
+	if sp > 0.2:
+		var grounded: bool = global_position.y <= _radius + 0.06
+		var decel: float = Config.f("ball.air_drag") * sp * sp
+		if grounded:
+			decel += Config.f("ball.roll_resist")
+		linear_velocity -= linear_velocity.normalized() * minf(decel * delta, sp)
 	if linear_velocity.length() > _max_speed:
 		linear_velocity = linear_velocity.normalized() * _max_speed
 

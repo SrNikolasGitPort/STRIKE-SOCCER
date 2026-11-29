@@ -28,6 +28,7 @@ var _cin_dist: float = 3.0
 var _cin_h: float = 1.4
 var _cin_fov: float = 50.0
 var _cin_a0: float = 0.0
+var _cin_cfg: Dictionary = {}
 
 
 func _ready() -> void:
@@ -62,8 +63,22 @@ func cinematic(target: Node3D, duration: float, orbit_deg: float, fov: float, di
 	_cin_a0 = yaw + PI * 0.5 + deg_to_rad(25.0)
 
 
+## Câmera cinemática por preset (cutscenes.json "cams"): ângulo a0 relativo à frente do
+## personagem, órbita, distância/altura/FOV de início→fim, rolagem (dutch) e alvo do olhar.
+func cinematic_ex(target: Node3D, cfg: Dictionary, duration: float) -> void:
+	if target == null:
+		return
+	_cin_target = target
+	_cin_t = 0.0
+	_cin_dur = maxf(duration, 0.3)
+	_cin_cfg = cfg
+	var facing: Vector3 = target.get("facing") if target.get("facing") != null else Vector3.RIGHT
+	_cin_a0 = atan2(facing.z, facing.x) + deg_to_rad(float(cfg.get("a0", 0.0)))
+
+
 func end_cinematic() -> void:
 	_cin_target = null
+	_cin_cfg = {}
 
 
 func is_cinematic() -> bool:
@@ -159,6 +174,24 @@ func _process(delta: float) -> void:
 			# usa delta real (a cutscene pode rodar em câmera lenta)
 			_cin_t += delta / maxf(Engine.time_scale, 0.05)
 			var k: float = clampf(_cin_t / _cin_dur, 0.0, 1.0)
+			if not _cin_cfg.is_empty():
+				var ke: float = 1.0 - pow(1.0 - k, 2.4)
+				var ang: float = _cin_a0 + deg_to_rad(float(_cin_cfg.get("orbit", 90.0))) * ke
+				var dd: float = lerpf(float(_cin_cfg.get("d0", 4.0)), float(_cin_cfg.get("d1", 3.0)), ke)
+				var hh: float = lerpf(float(_cin_cfg.get("h0", 1.0)), float(_cin_cfg.get("h1", 1.5)), ke)
+				var tp: Vector3 = _cin_target.global_position
+				var look: Vector3 = tp + Vector3(0.0, lerpf(float(_cin_cfg.get("look0", 1.0)), float(_cin_cfg.get("look1", 1.1)), ke), 0.0)
+				var cp: Vector3 = tp + Vector3(cos(ang) * dd, hh, sin(ang) * dd)
+				cp.y = maxf(cp.y, 0.15)
+				_cam.fov = lerpf(float(_cin_cfg.get("fov0", 60.0)), float(_cin_cfg.get("fov1", 46.0)), ke) + _fov_kick
+				_cam.look_at_from_position(cp, look, Vector3.UP)
+				var roll: float = deg_to_rad(float(_cin_cfg.get("roll", 0.0))) * sin(k * PI)
+				if absf(roll) > 0.001:
+					_cam.rotate_object_local(Vector3.BACK, roll)
+				if _cin_t >= _cin_dur:
+					_cin_target = null
+					_cin_cfg = {}
+				return
 			var e: float = 1.0 - pow(1.0 - k, 2.0)
 			var a: float = _cin_a0 + _cin_orbit * e
 			var d: float = lerpf(_cin_dist * 1.25, _cin_dist, e)

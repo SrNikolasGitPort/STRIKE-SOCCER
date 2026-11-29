@@ -43,6 +43,12 @@ var _result_layer: CanvasLayer = null
 var _was_awake_human: bool = false
 var _pass_marker: MeshInstance3D = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+# Saque justo: quem NÃO saca fica na própria metade / fora do círculo até o primeiro toque.
+var kick_team: int = 0
+var _next_kick: int = 0
+var _kick_wall: bool = false
+var _kick_t: float = 0.0
+var _wall_mesh: MeshInstance3D = null
 
 
 func _ready() -> void:
@@ -90,6 +96,7 @@ func _ready() -> void:
 		push_warning("Partida sem jogador humano")
 	_finalize_setup()
 	Config.apply_quality(Config.quality_level, get_viewport(), sun)
+	_apply_env_quality()
 	Sfx.music("match_theme")
 	Sfx.crowd(true)
 	_new_match()
@@ -325,14 +332,49 @@ func _build_environment() -> void:
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.14
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.32, 0.4, 0.62)
+	env.fog_density = 0.0016
+	env.fog_sky_affect = 0.4
 
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-58.0, -35.0, 0.0)
 	sun.light_energy = 1.2
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 80.0
+	sun.directional_shadow_max_distance = 110.0
+	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.shadow_blur = 1.6
 	add_child(sun)
+	# luz de contorno fria vinda do lado oposto (recorte nos personagens)
+	var rim: DirectionalLight3D = DirectionalLight3D.new()
+	rim.rotation_degrees = Vector3(-28.0, 145.0, 0.0)
+	rim.light_energy = 0.45
+	rim.light_color = Color(0.55, 0.7, 1.0)
+	rim.shadow_enabled = false
+	add_child(rim)
 	# cenário (arquibancadas, placas e refletores) agora vive em field.gd
+
+
+## Efeitos de pós-processamento conforme a qualidade (o jogo pode pesar mais no ALTO).
+func _apply_env_quality() -> void:
+	if env == null:
+		return
+	var high: bool = Config.quality_level >= 2
+	var mid: bool = Config.quality_level >= 1
+	env.glow_enabled = mid
+	env.glow_intensity = 0.7 if high else 0.5
+	env.glow_bloom = 0.18 if high else 0.08
+	env.glow_hdr_threshold = 0.9
+	env.ssao_enabled = high
+	env.ssao_radius = 1.6
+	env.ssao_intensity = 2.0
+	env.ssil_enabled = false
+	env.fog_enabled = mid
+	if sun != null:
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 
 
 func _build_floodlights() -> void:
@@ -425,9 +467,81 @@ func _kickoff() -> void:
 	for p: Node in players:
 		p.set("controls_enabled", not is_client or p == human)
 		p.set("stun_t", 0.0)
+	kick_team = _next_kick
+	_kick_wall = true
+	_kick_t = 0.0
+	_ensure_wall()
 	state = State.PLAYING
 	if player != null:
 		rig.snap()
+
+
+func _ensure_wall() -> void:
+	if _wall_mesh != null:
+		return
+	_wall_mesh = MeshInstance3D.new()
+	var q: QuadMesh = QuadMesh.new()
+	q.size = Vector2(Config.f("field.width") + 2.0, 6.0)
+	_wall_mesh.mesh = q
+	var wm: StandardMaterial3D = StandardMaterial3D.new()
+	wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	wm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	wm.albedo_color = Color(0.4, 0.85, 1.0, 0.0)
+	_wall_mesh.material_override = wm
+	_wall_mesh.rotation.y = PI / 2.0
+	_wall_mesh.position = Vector3(0.0, 3.0, 0.0)
+	_wall_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_wall_mesh.visible = false
+	add_child(_wall_mesh)
+
+
+## Parede invisível do saque: vale nos dois sentidos (jogador ↔ adversário).
+func _physics_process(delta: float) -> void:
+	if not _kick_wall or is_client:
+		if _wall_mesh != null:
+			_wall_mesh.visible = false
+		return
+	if state != State.PLAYING:
+		return
+	_kick_t += delta
+	if ball.global_position.distance_to(Vector3(0.0, ball.global_position.y, 0.0)) > 0.9 or _kick_t > 9.0:
+		_kick_wall = false
+		if _wall_mesh != null:
+			_wall_mesh.visible = false
+		return
+	var radius: float = Config.f("field.center_circle_radius") + 0.3
+	for p: Node in players:
+		if int(p.get("team")) == kick_team or str(p.get("role")) == "keeper":
+			continue
+		var n3: Node3D = p as Node3D
+		var own: float = -1.0 if int(p.get("team")) == 0 else 1.0
+		var pos: Vector3 = n3.global_position
+		var changed: bool = false
+		if pos.x * own < 0.7:
+			pos.x = own * 0.7
+			changed = true
+		var flat: Vector2 = Vector2(pos.x, pos.z)
+		if flat.length() < radius:
+			var dir: Vector2 = flat.normalized() if flat.length() > 0.05 else Vector2(own, 0.0)
+			if dir.x * own < 0.0:
+				dir.x = own * 0.1
+				dir = dir.normalized()
+			flat = dir * radius
+			pos.x = flat.x
+			pos.z = flat.y
+			changed = true
+		if changed:
+			n3.global_position = pos
+			var vel: Vector3 = p.get("velocity")
+			if vel.x * own < 0.0:
+				vel.x = 0.0
+			p.set("velocity", vel)
+	if _wall_mesh != null:
+		_wall_mesh.visible = true
+		var wm2: StandardMaterial3D = _wall_mesh.material_override as StandardMaterial3D
+		wm2.albedo_color.a = 0.10 + 0.06 * sin(_kick_t * 5.0)
 
 
 func _process(delta: float) -> void:
@@ -440,6 +554,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("toggle_quality"):
 		var next: int = (Config.quality_level + 1) % 3
 		Config.apply_quality(next, get_viewport(), sun)
+		_apply_env_quality()
 		hud.show_message(["QUALIDADE: BAIXA", "QUALIDADE: MÉDIA", "QUALIDADE: ALTA"][next], Color.WHITE, 1.0)
 	if Input.is_action_just_pressed("pause") and state != State.FINISHED:
 		_toggle_pause()
@@ -475,26 +590,21 @@ func _awaken(p: Node) -> void:
 	p.call("awaken", Config.f("awakening.duration_s"))
 	var col: Color = p.call("_aura_color")
 	var is_human_p: bool = p == human
-	var title: String = "%s — %s" % [String(p.get("display_name")).to_upper(), Game.t("DESPERTAR!", "AWAKENING!")]
 	if is_human_p:
-		fx.call("cinematic", p, title, Game.t("Metavisão total", "Total awakening"), "gogogo", col, "awaken")
+		fx.call("cinematic", p, "", "", "", col, "awaken")
 	else:
-		fx.call("cutscene", title, "gogogo", col, true)
+		fx.call("aura_pulse", p, true)
+		Sfx.play("awaken", -3.0)
 	fx.call("shockwave", self, (p as Node3D).global_position, col, 6.0)
-	Sfx.play("awaken")
 	if is_human_p:
 		Game.report_event("awaken", String(p.get("char_id")))
 		_stats["awakens"] = int(_stats["awakens"]) + 1
-		hud.toast(Game.t("Você despertou!", "You awakened!"), Color(1.0, 0.85, 0.3))
-	else:
-		hud.toast(Game.t("%s despertou!" % String(p.get("display_name")), "%s awakened!" % String(p.get("display_name"))), col)
 	if net != null:
 		net.call("send_event", {"t": "awaken", "team": p.get("team"), "idx": p.get("index")})
 
 
 func on_flow_full(p: Node) -> void:
 	if p == human:
-		hud.toast(Game.t("FLUXO CHEIO! Aperte G para despertar", "FLOW FULL! Press G to awaken"), Color(1.0, 0.9, 0.3))
 		Sfx.play("buff")
 		fx.call("ring", self, (p as Node3D).global_position, Color(1.0, 0.85, 0.3), 5.0, 0.6)
 
@@ -696,6 +806,7 @@ func _on_goal_scored(scoring_team: int) -> void:
 	if state != State.PLAYING or is_client:
 		return
 	state = State.GOAL
+	_next_kick = 1 - scoring_team
 	score[scoring_team] += 1
 	hud.set_score(score[0], score[1])
 	hud.show_message(Game.t("GOOOL!", "GOAAAL!"), Color(1.0, 0.85, 0.25), Config.f("match.goal_celebration_s"))
@@ -718,7 +829,7 @@ func _on_goal_scored(scoring_team: int) -> void:
 			var sk: String = String(ball.get_meta("last_skill", ""))
 			if sk != "":
 				Game.report_event("skill_goal:" + sk, cid)
-				fx.call("ono", String(Game.skill(sk).get("ono", "don")), Vector2.ZERO, Color(1.0, 0.9, 0.4))
+				pass
 			if bool(ball.get_meta("last_awake", false)):
 				Game.report_event("awaken_goal", cid)
 			Game.add_coins(int(Config.f("modes.goal_coins")))

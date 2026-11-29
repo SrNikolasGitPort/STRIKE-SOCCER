@@ -79,20 +79,15 @@ static func _cutscene(p: Node, sk: Dictionary, arena: Node) -> void:
 		return
 	var human: bool = bool(p.get("is_human"))
 	var big: bool = String(sk.get("cat", "")) != "normal"
-	var name_txt: String = Game.skill_name(String(sk.get("id", "")))
-	var jp: String = String(sk.get("jp", ""))
-	if jp != "":
-		name_txt += "\n" + jp
 	var col: Color = _color(p)
-	# Só o jogador humano (e skills de Despertar de qualquer um) ganham a cutscene completa.
+	# Sem textos: só VFX/câmera/som. O humano com skill de Despertar ganha a cutscene completa
+	# do próprio personagem; as demais ganham um pulso de aura com o motivo dele.
 	if human and big:
-		fx.call("cinematic", p, String(p.get("display_name")).to_upper() + " — " + Game.skill_name(String(sk.get("id", ""))), jp, String(sk.get("ono", "don")), col, "skill")
+		fx.call("cinematic", p, "", "", "", col, "skill")
 	elif human or big:
-		fx.call("cutscene", String(p.get("display_name")).to_upper() + " — " + name_txt, String(sk.get("ono", "don")), col, big and human)
-	else:
-		fx.call("ono", String(sk.get("ono", "don")), Vector2.ZERO, col)
+		fx.call("aura_pulse", p, big)
+		Sfx.play("skill_cast", -3.0)
 	fx.call("burst", arena, (p as Node3D).global_position + Vector3(0, 1.0, 0), col, 22, 6.0, 0.7, 0.6, "star")
-	Sfx.play("awaken" if big and human else "skill_cast", -3.0)
 
 
 # ---------------------------------------------------------------- chutes

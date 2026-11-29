@@ -263,69 +263,121 @@ func banner(text: String, color: Color, duration: float = 1.6) -> void:
 	tw.tween_property(_banner, "modulate:a", 0.0, 0.3)
 
 
-## Cutscene curta de skill/despertar: letterbox, flash, FOV punch, onomatopeia,
-## câmera lenta local (apenas offline; no online nunca altera o tempo global).
-func cutscene(title: String, ono_key: String, color: Color, big: bool) -> void:
-	var reduce: bool = bool(Game.settings.get("reduce_cutscenes", false))
-	banner(title, color, 1.4 if big else 0.9)
-	ono(ono_key, Vector2.ZERO, color.lerp(Color.WHITE, 0.4))
-	if reduce:
+const CUTS_PATH: String = "res://data/config/cutscenes.json"
+const SigScript = preload("res://scripts/gameplay/sig_fx.gd")
+var _cut_cfg: Dictionary = {}
+
+
+func _cuts() -> Dictionary:
+	if _cut_cfg.is_empty():
+		var fa: FileAccess = FileAccess.open(CUTS_PATH, FileAccess.READ)
+		if fa != null:
+			var parsed: Variant = JSON.parse_string(fa.get_as_text())
+			if parsed is Dictionary:
+				_cut_cfg = parsed
+	return _cut_cfg
+
+
+## Perfil de cutscene do personagem (evoluções herdam o do base, com mais intensidade).
+func profile_of(p: Node) -> Dictionary:
+	var cuts: Dictionary = _cuts()
+	var cid: String = String(p.get("char_id"))
+	var base_id: Variant = Game.character(cid).get("base_id")
+	var key: String = cid if base_id == null else String(base_id)
+	var prof: Dictionary = (cuts.get("default", {}) as Dictionary).duplicate()
+	prof.merge((cuts.get("chars", {}) as Dictionary).get(key, {}), true)
+	prof["intensity"] = 1.0 if base_id == null else 1.4
+	return prof
+
+
+## Motivos de VFX do personagem ao redor do alvo.
+func signature(target: Node3D, prof: Dictionary, dur: float, big: bool, only_first: bool = false) -> void:
+	var world: Node3D = target.get_parent() as Node3D
+	if world == null:
 		return
-	_cut_token += 1
-	var token: int = _cut_token
-	flash(color, 0.4 if big else 0.2, 0.7 if big else 0.35)
+	var ca: Color = Color(String(prof.get("a", "#FFFFFF")))
+	var cb: Color = Color(String(prof.get("b", "#FFFFFF")))
+	var inten: float = float(prof.get("intensity", 1.0)) * (1.0 if big else 0.55)
+	var motifs: Dictionary = _cuts().get("motifs", {})
+	var idx: int = 0
+	for mname: Variant in (prof.get("motifs", []) as Array):
+		if only_first and idx > 0:
+			break
+		var m: Dictionary = motifs.get(String(mname), {})
+		if m.is_empty():
+			continue
+		var col: Color = ca if idx % 2 == 0 else cb
+		idx += 1
+		var base: Vector3 = target.global_position
+		match String(m.get("kind", "")):
+			"rings":
+				for i: int in range(int(float(m.get("n", 4)) * inten)):
+					ring(world, base + Vector3(0.0, 0.1 + float(i) * 0.5, 0.0), col, 3.0 + float(i) * 1.6, 0.9 + float(i) * 0.25)
+			"quake":
+				for i: int in range(3):
+					ring(world, base + Vector3(0.0, 0.08, 0.0), col, 5.0 + float(i) * 3.5, 0.7 + float(i) * 0.2)
+				burst(world, base + Vector3(0.0, 0.2, 0.0), col, int(40.0 * inten), 7.0, 0.9, 1.0, "smoke")
+				if rig != null:
+					rig.call("shake", 0.5 * inten)
+			"glitch":
+				_glitch(ca, cb, dur)
+			_:
+				var n: Node3D = SigScript.new()
+				n.call("setup", target, String(m.get("kind", "orbit")), m, col, dur + 0.3, inten)
+				world.add_child(n)
+
+
+func _glitch(ca: Color, cb: Color, dur: float) -> void:
+	var steps: int = int(clampf(dur * 3.0, 4.0, 9.0))
+	for i: int in range(steps):
+		flash(ca if i % 2 == 0 else cb, 0.1, 0.35)
+		await get_tree().create_timer(0.11, true, false, true).timeout
+
+
+## Pulso de aura leve (skill normal): sem texto, só VFX + estalo curto do personagem.
+func aura_pulse(p: Node3D, big: bool) -> void:
+	var prof: Dictionary = profile_of(p)
+	signature(p, prof, 0.9, big, true)
+	flash(Color(String(prof.get("a", "#FFFFFF"))), 0.2, 0.25 if not big else 0.45)
 	if rig != null:
-		rig.call("punch_fov", -14.0 if big else -7.0, 0.35 if big else 0.2)
-		rig.call("shake", 0.45 if big else 0.2)
-	if big:
-		letterbox(true)
-		speedlines(true, color)
-		if not online:
-			Engine.time_scale = 0.3
-		await get_tree().create_timer(0.55, true, false, true).timeout
-		if token == _cut_token:
-			Engine.time_scale = 1.0
-		await get_tree().create_timer(0.7, true, false, true).timeout
-		if token == _cut_token:
-			letterbox(false)
-			speedlines(false)
-	else:
-		speedlines(true, color)
-		await get_tree().create_timer(0.3, true, false, true).timeout
-		speedlines(false)
+		rig.call("punch_fov", -6.0, 0.2)
 
 
-## Cutscene cinemática completa (câmera orbitando o alvo, letterbox, linhas de
-## velocidade, flash, kana). kind: "awaken" (2.4 s, pose de despertar) ou "skill" (1.3 s).
-## Só é chamada para o jogador humano; no online o tempo global nunca é alterado.
-func cinematic(target: Node3D, title: String, sub: String, ono_key: String, color: Color, kind: String) -> void:
+## Cutscene cinemática completa e ÚNICA por personagem (câmera, VFX, cores e som próprios).
+## Sem textos na tela. No online o tempo global nunca é alterado.
+func cinematic(target: Node3D, _title: String, _sub: String, _ono_key: String, color: Color, kind: String) -> void:
 	var reduce: bool = bool(Game.settings.get("reduce_cutscenes", false))
 	var awaken: bool = kind == "awaken"
-	var dur: float = 2.4 if awaken else 1.3
-	banner(title + ("\n" + sub if sub != "" else ""), color, dur - 0.3)
-	ono(ono_key, Vector2.ZERO, color.lerp(Color.WHITE, 0.4))
+	var prof: Dictionary = profile_of(target)
+	var dur: float = float(prof.get("dur", 2.6)) if awaken else float(prof.get("sdur", 1.4))
+	var ca: Color = Color(String(prof.get("a", color.to_html())))
+	Sfx.play(String(prof.get("sting", "awaken")), -1.0 if awaken else -4.0)
 	if reduce or rig == null or target == null:
+		flash(ca, 0.4, 0.5)
+		signature(target, prof, dur, awaken, true)
 		return
 	_cut_token += 1
 	var token: int = _cut_token
+	signature(target, prof, dur, awaken)
 	letterbox(true)
-	speedlines(true, color)
-	flash(color, 0.5, 0.6)
-	rig.call("cinematic", target, dur, 150.0 if awaken else 70.0, 46.0 if awaken else 55.0, 3.4 if awaken else 4.2, 0.9 if awaken else 1.5)
+	speedlines(true, ca)
+	flash(ca, 0.5, 0.6)
+	var cams: Dictionary = _cuts().get("cams", {})
+	rig.call("cinematic_ex", target, cams.get(String(prof.get("cam", "orbit")), cams.get("orbit", {})), dur)
 	if target.has_method("pose"):
 		target.call("pose", dur)
 	if awaken:
-		for i: int in 3:
-			ring(target.get_parent(), target.global_position + Vector3(0, 0.1 + i * 0.5, 0), color, 3.0 + i * 1.6, 0.9 + i * 0.25)
+		ring(target.get_parent(), target.global_position + Vector3(0.0, 0.1, 0.0), ca, 7.0, 1.1)
+	var ts: float = float(prof.get("ts", 0.25)) if awaken else clampf(float(prof.get("ts", 0.25)) * 1.6, 0.3, 0.5)
 	if not online:
-		Engine.time_scale = 0.25 if awaken else 0.4
-		await get_tree().create_timer(0.35 if awaken else 0.25, true, false, true).timeout
+		Engine.time_scale = ts
+		await get_tree().create_timer(dur * 0.38, true, false, true).timeout
 		if token == _cut_token:
 			Engine.time_scale = 1.0
-	await get_tree().create_timer(dur - 0.35, true, false, true).timeout
+	await get_tree().create_timer(dur * 0.62, true, false, true).timeout
 	if token == _cut_token:
 		flash(Color.WHITE, 0.6, 0.35)
-		rig.call("shake", 0.6 if awaken else 0.3)
+		rig.call("shake", 0.7 if awaken else 0.35)
 		letterbox(false)
 		speedlines(false)
 		rig.call("end_cinematic")

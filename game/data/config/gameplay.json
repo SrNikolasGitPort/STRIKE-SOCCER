@@ -24,12 +24,14 @@
   "ball": {
     "radius": 0.34,
     "mass": 0.45,
-    "bounce": 0.55,
+    "bounce": 0.6,
     "friction": 0.6,
-    "linear_damp": 0.28,
-    "angular_damp": 1.2,
-    "magnus_k": 0.012,
+    "linear_damp": 0.1,
+    "angular_damp": 0.8,
+    "magnus_k": 0.019,
     "max_speed": 38.0,
+    "air_drag": 0.005,
+    "roll_resist": 0.9,
     "reset_height": 0.5
   },
   "player": {
@@ -65,7 +67,7 @@
     "pass_loft": 0.04,
     "lob_speed": 12.0,
     "lob_loft": 0.7,
-    "curve_spin": 18.0,
+    "curve_spin": 23.4,
     "aim_assist_angle_deg": 38.0,
     "aim_assist_strength": 0.55,
     "cooldown_s": 0.35,
@@ -161,13 +163,13 @@
     "slide_reach": 1.5
   },
   "ai": {
-    "reaction_s": 0.3,
-    "shoot_range": 14.0,
-    "pass_chance": 0.3,
-    "skill_chance": 0.3,
-    "aim_error_deg": 13.0,
-    "tackle_mult": 0.5,
-    "speed_mult": 0.9,
+    "reaction_s": 0.44,
+    "shoot_range": 11.5,
+    "pass_chance": 0.22,
+    "skill_chance": 0.17,
+    "aim_error_deg": 21.0,
+    "tackle_mult": 0.3,
+    "speed_mult": 0.8,
     "formation_depth": 9.0,
     "formation_width": 9.0
   },

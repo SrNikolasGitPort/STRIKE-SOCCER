@@ -225,6 +225,106 @@ def gen_sfx_skills() -> None:
     save("gong", mixin(gong, lp(noise(0.1), 800) * expd(int(SR * 0.1), 50), 0, 0.8))
 
 
+def _env(d, a=0.02, r=0.3):
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    return np.minimum(1, t / max(a, 1e-3)) * np.minimum(1, (d - t) / max(r, 1e-3))
+
+
+def gen_sfx_cutscenes() -> None:
+    """Estalos de cutscene: um timbre próprio por 'família' de personagem."""
+    D = 1.9
+    n = int(SR * D)
+    # raio / eletricidade
+    x = np.zeros(n)
+    x = mixin(x, hp(noise(0.5), 1500) * expd(int(SR * 0.5), 9), 0, 0.9)
+    for i in range(6):
+        x = mixin(x, hp(noise(0.05), 3000) * expd(int(SR * 0.05), 60), 0.06 * i + 0.02, 0.7)
+    x = mixin(x, boom(1.2, 160, 38) * 1.2, 0.3)
+    save("cut_lightning", x)
+    # gelo: cristais + sino
+    x = np.zeros(n)
+    for i, f in enumerate([2093, 2637, 3136, 3951, 4699]):
+        x = mixin(x, np.sin(2 * np.pi * f * tt(0.7)) * expd(int(SR * 0.7), 5), 0.05 * i, 0.4)
+    x = mixin(x, hp(noise(0.4), 5000) * expd(int(SR * 0.4), 10), 0.0, 0.5)
+    x = mixin(x, boom(1.0, 100, 40), 0.35, 0.7)
+    save("cut_ice", x)
+    # corvos: grasnado grave + asas
+    x = np.zeros(n)
+    t = tt(0.5)
+    caw = signal.sawtooth(2 * np.pi * np.cumsum(520 - 260 * t + 40 * np.sin(2 * np.pi * 30 * t)) / SR)
+    caw = bp(caw, 350, 2200) * np.hanning(len(t)) ** 0.6
+    for i in range(3):
+        x = mixin(x, caw, 0.18 * i, 0.5)
+    x = mixin(x, lp(noise(1.2), 1800) * np.sin(np.linspace(0, np.pi, int(SR * 1.2))) ** 2, 0.1, 0.5)
+    x = mixin(x, boom(1.2, 90, 30), 0.5, 0.9)
+    save("cut_raven", x)
+    # ouro: sinos polidos + brilho
+    x = np.zeros(n)
+    for i, f in enumerate([523, 659, 784, 1046, 1318, 1568]):
+        tt_ = tt(1.2)
+        x = mixin(x, (np.sin(2 * np.pi * f * tt_) + 0.4 * np.sin(2 * np.pi * f * 2.76 * tt_)) * expd(len(tt_), 3.2), 0.09 * i, 0.4)
+    x = mixin(x, boom(1.0, 120, 45), 0.5, 0.8)
+    save("cut_gold", x)
+    # rosa: harpa + vento + impacto suave
+    x = np.zeros(n)
+    for i, f in enumerate([392, 494, 587, 740, 988]):
+        x = mixin(x, tone(f, 0.9, "sine", 0.005, 0.5) , 0.12 * i, 0.5)
+    x = mixin(x, bp(noise(1.4), 300, 3000) * np.sin(np.linspace(0, np.pi, int(SR * 1.4))), 0.0, 0.35)
+    x = mixin(x, boom(1.0, 110, 35), 0.65, 0.9)
+    save("cut_rose", x)
+    # cobra: chiado + chocalho + golpe
+    x = np.zeros(n)
+    x = mixin(x, hp(noise(1.0), 3500) * np.sin(np.linspace(0, np.pi, int(SR * 1.0))) ** 1.5, 0.0, 0.7)
+    rattle = hp(noise(0.9), 1800) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 38 * tt(0.9)))) * np.hanning(int(SR * 0.9))
+    x = mixin(x, rattle, 0.1, 0.5)
+    x = mixin(x, boom(1.1, 140, 40), 0.7, 1.0)
+    save("cut_snake", x)
+    # glitch digital
+    x = np.zeros(n)
+    rng = np.random.default_rng(5)
+    for i in range(14):
+        f = float(rng.choice([330, 660, 990, 1760, 2640]))
+        d = float(rng.uniform(0.03, 0.09))
+        x = mixin(x, signal.square(2 * np.pi * f * tt(d)) * expd(int(SR * d), 12), 0.05 * i, 0.35)
+    x = mixin(x, bp(noise(0.9), 1500, 9000) * np.sin(np.linspace(0, np.pi, int(SR * 0.9))), 0.2, 0.3)
+    x = mixin(x, boom(1.0, 110, 34), 0.8, 1.0)
+    save("cut_glitch", x)
+    # fogo: rugido + estalos
+    x = np.zeros(n)
+    x = mixin(x, lp(noise(1.5), 900) * np.sin(np.linspace(0, np.pi, int(SR * 1.5))) ** 0.8, 0.0, 1.0)
+    for i in range(10):
+        x = mixin(x, hp(noise(0.03), 2500) * expd(int(SR * 0.03), 120), float(rng.uniform(0, 1.4)), 0.5)
+    x = mixin(x, boom(1.1, 130, 36), 0.5, 1.0)
+    save("cut_fire", x)
+    # corte: lâminas
+    x = np.zeros(n)
+    for i in range(4):
+        sw = sine_sweep(0.22, 3200 - 300 * i, 700) * np.hanning(int(SR * 0.22))
+        x = mixin(x, sw + hp(noise(0.22), 4000) * np.hanning(int(SR * 0.22)) * 0.6, 0.11 * i, 0.55)
+    x = mixin(x, boom(0.9, 100, 38), 0.5, 0.8)
+    save("cut_slash", x)
+    # terremoto: grave profundo
+    x = np.zeros(n)
+    x = mixin(x, boom(1.8, 70, 22) * 1.3, 0.0, 1.0)
+    x = mixin(x, lp(noise(1.4), 220) * np.sin(np.linspace(0, np.pi, int(SR * 1.4))), 0.0, 1.0)
+    x = mixin(x, hp(noise(0.3), 1200) * expd(int(SR * 0.3), 14), 0.05, 0.5)
+    save("cut_quake", x)
+    # quebra-cabeça: encaixes
+    x = np.zeros(n)
+    for i, f in enumerate([440, 554, 659, 880, 1109, 1318, 1760]):
+        x = mixin(x, signal.square(2 * np.pi * f * tt(0.06)) * expd(int(SR * 0.06), 30), 0.09 * i, 0.4)
+        x = mixin(x, np.sin(2 * np.pi * f * 2 * tt(0.3)) * expd(int(SR * 0.3), 9), 0.09 * i, 0.25)
+    x = mixin(x, boom(1.0, 120, 40), 0.75, 0.9)
+    save("cut_puzzle", x)
+    # vento veloz
+    x = np.zeros(n)
+    x = mixin(x, bp(noise(1.5), 400, 4500) * np.sin(np.linspace(0, np.pi, int(SR * 1.5))) ** 1.2, 0.0, 0.9)
+    x = mixin(x, sine_sweep(0.8, 300, 2400) * np.hanning(int(SR * 0.8)), 0.1, 0.3)
+    x = mixin(x, boom(1.0, 120, 40), 0.7, 0.9)
+    save("cut_wind", x)
+
+
 # ------------------------------------------------------------------ música
 def midi(n: float) -> float:
     return 440.0 * 2 ** ((n - 69) / 12)
@@ -389,7 +489,7 @@ def gen_music() -> None:
 def main() -> int:
     if OUT.exists():
         shutil.rmtree(OUT)
-    gen_sfx_ball(); gen_sfx_match(); gen_sfx_ui(); gen_sfx_skills(); gen_music()
+    gen_sfx_ball(); gen_sfx_match(); gen_sfx_ui(); gen_sfx_skills(); gen_sfx_cutscenes(); gen_music()
     files = list(OUT.rglob("*.wav"))
     print(f"OK: {len(files)} arquivos de áudio, {sum(f.stat().st_size for f in files) / 1e6:.1f} MB")
     return 0

@@ -24,15 +24,15 @@ func _ready() -> void:
 	enabled = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	visible = enabled
 	_buttons = {
-		"shoot": {"action": "shoot", "label": "CHUTE", "center": Vector2.ZERO, "radius": Config.f("touch.button_big_radius"), "finger": -1},
-		"pass": {"action": "pass", "label": "PASSE", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
-		"jump": {"action": "jump", "label": "PULO", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
-		"lock": {"action": "lock", "label": "MIRA", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius") * 0.8, "finger": -1},
-		"sprint": {"action": "sprint", "label": "SPRINT", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
-		"dribble": {"action": "dribble", "label": "DRIBLE", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
-		"tackle": {"action": "tackle", "label": "CARRINHO", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
-		"awaken": {"action": "awaken", "label": "DESPERTAR", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
-		"reset": {"action": "reset_ball", "label": "R", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius") * 0.55, "finger": -1},
+		"shoot": {"col": Color(1.0, 0.78, 0.2), "action": "shoot", "label": "CHUTE", "center": Vector2.ZERO, "radius": Config.f("touch.button_big_radius"), "finger": -1},
+		"pass": {"col": Color(0.3, 0.9, 0.5), "action": "pass", "label": "PASSE", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
+		"jump": {"col": Color(0.85, 0.92, 1.0), "action": "jump", "label": "PULO", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
+		"lock": {"col": Color(0.45, 0.85, 1.0), "action": "lock", "label": "MIRA", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius") * 0.8, "finger": -1},
+		"sprint": {"col": Color(1.0, 0.55, 0.2), "action": "sprint", "label": "SPRINT", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
+		"dribble": {"col": Color(0.75, 0.5, 1.0), "action": "dribble", "label": "DRIBLE", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
+		"tackle": {"col": Color(1.0, 0.35, 0.4), "action": "tackle", "label": "CARRINHO", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
+		"awaken": {"col": Color(1.0, 0.85, 0.3), "action": "awaken", "label": "DESPERTAR", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
+		"reset": {"col": Color(0.7, 0.7, 0.8), "action": "reset_ball", "label": "R", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius") * 0.55, "finger": -1},
 	}
 
 
@@ -103,6 +103,8 @@ func _on_press(index: int, pos: Vector2) -> void:
 		if pos.distance_to(b["center"]) <= float(b["radius"]) * 1.15:
 			b["finger"] = index
 			Input.action_press(String(b["action"]))
+			if OS.has_feature("mobile"):
+				Input.vibrate_handheld(18 if key != "shoot" else 28)
 			if key == "shoot":
 				_shoot_y0 = pos.y
 			return
@@ -156,26 +158,68 @@ func _set_axis(positive: String, negative: String, value: float) -> void:
 		Input.action_release(negative)
 
 
+func _awaken_state() -> Vector2:
+	## x = fluxo 0..1, y = 1 se pronto/ativo
+	var arena: Node = get_parent()
+	var pl: Node = arena.get("player") if arena != null else null
+	if pl == null or not is_instance_valid(pl):
+		return Vector2.ZERO
+	if bool(pl.get("awakened")):
+		return Vector2(1.0, 1.0)
+	return Vector2(clampf(float(pl.get("flow")) / Config.f("flow.max"), 0.0, 1.0), 1.0 if bool(pl.call("awaken_ready")) else 0.0)
+
+
 func _draw() -> void:
 	if not enabled:
 		return
 	var opacity: float = Config.f("touch.opacity")
 	var radius: float = Config.f("touch.joystick_radius")
 	var view: Vector2 = get_viewport_rect().size
+	var tms: float = float(Time.get_ticks_msec()) / 1000.0
 	var base: Vector2 = _joy_origin if _joy_id != -1 else Vector2(Config.f("touch.margin") + radius * 1.2, view.y - Config.f("touch.margin") - radius * 1.2)
 	var thumb: Vector2 = base + (_joy_strength * radius if _joy_id != -1 else Vector2.ZERO)
-	draw_circle(base, radius, Color(1.0, 1.0, 1.0, opacity * 0.25))
-	draw_arc(base, radius, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, opacity), 3.0)
-	draw_circle(thumb, radius * 0.4, Color(1.0, 1.0, 1.0, opacity * 0.7))
+	# joystick: base com sombra, marcadores de direção e botão que se acende ao puxar
+	var pull: float = _joy_strength.length()
+	draw_circle(base + Vector2(0, 4), radius, Color(0, 0, 0, opacity * 0.25))
+	draw_circle(base, radius, Color(1.0, 1.0, 1.0, opacity * 0.16))
+	draw_arc(base, radius, 0.0, TAU, 56, Color(1.0, 1.0, 1.0, opacity * (0.7 + 0.3 * pull)), 3.0)
+	draw_arc(base, radius * 0.62, 0.0, TAU, 40, Color(1.0, 1.0, 1.0, opacity * 0.25), 2.0)
+	for i: int in range(4):
+		var ang: float = float(i) * PI / 2.0
+		var tip: Vector2 = base + Vector2(cos(ang), sin(ang)) * radius * 0.82
+		draw_circle(tip, 4.0, Color(1.0, 1.0, 1.0, opacity * 0.55))
+	if _joy_id != -1:
+		draw_line(base, thumb, Color(0.5, 0.9, 1.0, opacity * 0.5), 5.0)
+	draw_circle(thumb + Vector2(0, 3), radius * 0.42, Color(0, 0, 0, opacity * 0.3))
+	draw_circle(thumb, radius * 0.42, Color(0.9, 0.97, 1.0, opacity * (0.55 + 0.35 * pull)))
+	draw_circle(thumb - Vector2(radius * 0.1, radius * 0.1), radius * 0.16, Color(1.0, 1.0, 1.0, opacity * 0.5))
 
 	var font: Font = ThemeDB.fallback_font
+	var aw: Vector2 = _awaken_state()
 	for key: String in _buttons.keys():
 		var b: Dictionary = _buttons[key]
 		var pressed: bool = int(b["finger"]) != -1
 		var c: Vector2 = b["center"]
-		var r: float = b["radius"]
-		var fill: Color = Color(1.0, 0.8, 0.25, opacity * (1.3 if pressed else 0.45)) if key == "shoot" else Color(0.35, 0.7, 1.0, opacity * (1.3 if pressed else 0.4))
-		draw_circle(c, r, fill)
-		draw_arc(c, r, 0.0, TAU, 40, Color(1.0, 1.0, 1.0, opacity), 3.0)
-		var fs: int = int(r * 0.36)
-		draw_string(font, c + Vector2(-r, fs * 0.35), String(b["label"]), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Color(1.0, 1.0, 1.0, minf(opacity + 0.4, 1.0)))
+		var col: Color = b["col"]
+		var r: float = float(b["radius"]) * (1.08 if pressed else 1.0)
+		var a_fill: float = opacity * (1.5 if pressed else 0.5)
+		var dim: float = 1.0
+		if key == "awaken":
+			dim = 1.0 if aw.y > 0.5 else 0.45
+			if aw.y > 0.5:
+				var pulse: float = 0.5 + 0.5 * sin(tms * 6.0)
+				draw_circle(c, r * (1.2 + 0.12 * pulse), Color(col.r, col.g, col.b, 0.22 * pulse))
+		draw_circle(c + Vector2(0, 4), r, Color(0, 0, 0, opacity * 0.3 * dim))
+		draw_circle(c, r, Color(col.r * 0.35, col.g * 0.35, col.b * 0.35, a_fill * dim))
+		draw_circle(c - Vector2(0, r * 0.18), r * 0.78, Color(col.r, col.g, col.b, a_fill * 0.55 * dim))
+		if key == "awaken":
+			draw_arc(c, r + 5.0, -PI / 2.0, -PI / 2.0 + TAU * aw.x, 48, Color(1.0, 0.9, 0.4, 0.95), 5.0)
+		draw_arc(c, r, 0.0, TAU, 44, Color(col.r, col.g, col.b, minf(opacity + 0.35, 1.0) * dim), 3.5 if pressed else 2.5)
+		var fs: int = int(r * 0.34)
+		var label: String = String(b["label"])
+		var tw: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
+		if tw > r * 1.8:
+			fs = int(float(fs) * r * 1.8 / tw)
+		var tpos: Vector2 = c + Vector2(-r, float(fs) * 0.35)
+		draw_string_outline(font, tpos, label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, 6, Color(0, 0, 0, 0.8 * dim))
+		draw_string(font, tpos, label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Color(1.0, 1.0, 1.0, minf(opacity + 0.45, 1.0) * dim))

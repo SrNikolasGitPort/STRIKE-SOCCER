@@ -210,6 +210,23 @@ def check_content(loaded: dict[Path, object]) -> None:
     for key, cfgv in omni.items():
         if not (GAME / "assets" / "textures" / "vfx" / f"omni_{cfgv['motif']}.png").exists():
             err(f"omni '{key}': motivo {cfgv['motif']} sem textura")
+    cut = json.loads((GAME / "data" / "config" / "cutscenes.json").read_text(encoding="utf-8"))
+    for cid, prof in cut["chars"].items():
+        if prof["cam"] not in cut["cams"]:
+            err(f"cutscene {cid}: câmera '{prof['cam']}' inexistente")
+        for mname in prof["motifs"]:
+            m = cut["motifs"].get(mname)
+            if m is None:
+                err(f"cutscene {cid}: motivo '{mname}' inexistente")
+            elif "tex" in m and not (GAME / "assets" / "textures" / "vfx" / f"{m['tex']}.png").exists():
+                err(f"cutscene {cid}: textura '{m['tex']}' inexistente")
+        sting = GAME / "assets" / "audio" / "sfx" / f"{prof['sting']}.wav"
+        if not sting.exists():
+            err(f"cutscene {cid}: som '{prof['sting']}' inexistente")
+    base_ids = sorted(ROSTER)
+    for cid in base_ids:
+        if cid not in cut["chars"]:
+            err(f"cutscene: personagem base '{cid}' sem perfil em cutscenes.json")
     quests = loaded.get(DATA / "quests" / "quests.json", [])
     for q in quests:
         if q["unlock"] not in skills:

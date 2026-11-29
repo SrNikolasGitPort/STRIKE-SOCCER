@@ -771,6 +771,7 @@ func _do_pass() -> void:
 func do_kick(direction: Vector3, speed: float, spin_y: float, kind: String) -> void:
 	if ball == null:
 		return
+	ball.set_meta("trail_color", _aura_color())
 	ball.call("kick", direction, speed, spin_y)
 	ball.set_meta("last_team", team)
 	ball.set_meta("last_char", char_id)
@@ -988,11 +989,6 @@ func _angle_break() -> void:
 				var fx: Node = arena.get("fx")
 				if fx != null:
 					fx.call("ring", arena, (n as Node3D).global_position, _aura_color(), 3.5, 0.4)
-					fx.call("ono", "baki", Vector2.ZERO, _aura_color())
-				if is_human:
-					var hud: Node = arena.get("hud")
-					if hud != null:
-						hud.call("toast", "ANGLE BREAKER!", Color(0.5, 0.9, 1.0))
 
 
 func knockdown(duration: float) -> void:
@@ -1054,10 +1050,6 @@ func _slide_contact() -> void:
 		return
 	if not (holder.get("dsk") as Dictionary).is_empty():
 		knockdown(Config.f("skills.slide_fail_fall_s"))
-		if arena != null:
-			var fx: Node = arena.get("fx")
-			if fx != null:
-				fx.call("ono", "hyu", Vector2.ZERO, Color(0.6, 0.9, 1.0))
 		return
 	if float(holder.get("immune_t")) > 0.0 or float(holder.get("shield_t")) > 0.0:
 		recover_t = Config.f("skills.slide_recover_s")
