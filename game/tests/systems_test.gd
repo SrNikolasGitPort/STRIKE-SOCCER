@@ -100,7 +100,7 @@ func _run() -> void:
 	var ball: RigidBody3D = m.get("ball")
 	for _try: int in range(5):
 		ball.reset_to((h as Node3D).global_position + Vector3(0.8, 0.4, 0.0))
-		await _frames(3)
+		await _phys(3)
 		if bool(h.call("try_skill", 0)):
 			break
 		await _frames(15)
@@ -245,7 +245,7 @@ func _run() -> void:
 	var ball_n: RigidBody3D = m.get("ball")
 	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
 	ball_n.call("reset_to", Vector3(11.0, 0.35, 0.0))
-	await _frames(2)
+	await _phys(3)
 	ball_n.set_meta("last_team", 1 - int(h.get("team")))
 	var grabbed: bool = bool(skl.call("_grab", h, 5.0, m, 0.5, 0.8))
 	_check(grabbed, "skill de defesa rouba a bola em área")
@@ -261,10 +261,10 @@ func _run() -> void:
 	# cabeceio: bola na altura da cabeça, perto do jogador
 	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
 	ball_n.call("reset_to", Vector3(10.5, 1.9, 0.0))
-	await _frames(1)
+	await _phys(3)
 	_check(bool(h.call("head_range")), "bola alta ao alcance da cabeça permite cabeceio")
 	ball_n.call("reset_to", Vector3(10.5, 0.35, 0.0))
-	await _frames(2)
+	await _phys(3)
 	_check(not bool(h.call("head_range")), "bola no chão não é cabeceio")
 	(h as Node3D).global_position = h_pos
 	h.set("char_id", "nikolas")
@@ -289,3 +289,8 @@ func _run() -> void:
 
 	print("== Resultado: %d falha(s) ==" % _failures)
 	quit(1 if _failures > 0 else 0)
+
+
+func _phys(n: int) -> void:
+	for _i: int in range(n):
+		await get_tree().physics_frame
