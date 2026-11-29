@@ -18,3 +18,4 @@ dist/
 # gerados no build a partir dos Secrets (nunca commitar)
 game/data/config/google_oauth.json
 game/data/config/online.json
+__pycache__/
