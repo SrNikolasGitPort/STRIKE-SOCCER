@@ -506,7 +506,8 @@ func _physics_process(delta: float) -> void:
 	if state != State.PLAYING:
 		return
 	_kick_t += delta
-	if ball.global_position.distance_to(Vector3(0.0, ball.global_position.y, 0.0)) > 0.9 or _kick_t > 9.0:
+	# (0,3 s de carência: o transform da bola só sincroniza após o reset_to do servidor de física)
+	if (_kick_t > 0.3 and ball.global_position.distance_to(Vector3(0.0, ball.global_position.y, 0.0)) > 0.9) or _kick_t > 9.0:
 		_kick_wall = false
 		if _wall_mesh != null:
 			_wall_mesh.visible = false
