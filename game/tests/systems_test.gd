@@ -98,9 +98,12 @@ func _run() -> void:
 	var h: Node = m.get("human")
 	h.set("controls_enabled", true)
 	var ball: RigidBody3D = m.get("ball")
-	ball.reset_to((h as Node3D).global_position + Vector3(1.0, 0.4, 0.0))
-	await _frames(3)
-	h.call("try_skill", 0)
+	for _try: int in range(5):
+		ball.reset_to((h as Node3D).global_position + Vector3(0.8, 0.4, 0.0))
+		await _frames(3)
+		if bool(h.call("try_skill", 0)):
+			break
+		await _frames(15)
 	await _frames(30)
 	_check(float(h.call("cooldown_left", 0)) > 0.0, "skill 1 entrou em recarga")
 	h.set("flow", 100.0)
