@@ -210,13 +210,12 @@ func _run() -> void:
 	Engine.time_scale = 1.0
 	m.set("_next_kick", 1)
 	m.call("_kickoff")
-	await _frames(5)
 	_check(bool(m.get("_kick_wall")), "parede de saque ligada no saque")
 	var wall_ok: bool = true
 	for pp: Node in (m.get("players") as Array):
 		if int(pp.get("team")) != int(m.get("kick_team")) and str(pp.get("role")) != "keeper":
 			(pp as Node3D).global_position = Vector3(0.0, 0.9, 0.0)
-	await _frames(4)
+	m.call("_physics_process", 0.016)   # determinístico: aplica a parede sem esperar frames
 	for pp2: Node in (m.get("players") as Array):
 		if int(pp2.get("team")) != int(m.get("kick_team")) and str(pp2.get("role")) != "keeper":
 			var own: float = -1.0 if int(pp2.get("team")) == 0 else 1.0
