@@ -89,7 +89,7 @@ CHARS = [
          stats=(99, 88, 88, 90, 84, 60, 86, 96), hair="short", hc="#F4D35E", eyes="#2D9BF0", skin="#F4D2B6", aura="#4DA3FF",
          bio="O 'Imperador' do Bastard München. O chute de primeira mais rápido do mundo."),
     dict(id="nikolas", name="Nikolas", full="Nikolas Antony", rarity="world_class", pos="Meia-Atacante (Admin)", kit="admin", num=1, admin=True,
-         stats=(94, 90, 90, 94, 92, 86, 88, 99), hair="short", hc="#0E1A33", hc2="#7FE9FF", eyes="#5CE1FF", skin="#EBC09A", aura="#2B6BFF",
+         stats=(100, 100, 100, 100, 100, 100, 100, 100), hair="short", hc="#0E1A33", hc2="#7FE9FF", eyes="#5CE1FF", skin="#EBC09A", aura="#2B6BFF",
          bio="CLASSE ADMIN. Ambidestria 100%: nenhuma jogada tem pé fraco, chuta, passa e dribla com as duas pernas sem perder força, precisão ou tempo. Joga como um engenheiro: calcula o colapso da defesa antes dele acontecer."),
 ]
 

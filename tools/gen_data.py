@@ -38,7 +38,8 @@ BUFF_CAPS = {"shot": 1.3, "speed": 1.25, "magnet": 1.0}
 def balance_stats(c: dict) -> None:
     """Mantém a identidade (pontos fortes/fracos) mas ajusta a média da carta ao alvo da raridade."""
     if c.get("admin"):
-        target = ADMIN_MEAN
+        c["stats"] = {k: 100 for k in c["stats"]}   # Classe Admin: tudo 100
+        return
     elif c["base_id"] is None:
         target = TARGET_MEAN[c["rarity"]]
     else:
@@ -112,7 +113,7 @@ def main() -> int:
         vals = list(c["stats"].values())
         avg = sum(vals) / len(vals)
         lo, hi = RANGES[c["rarity"]]
-        if not lo <= avg <= hi:
+        if not c.get("admin") and not lo <= avg <= hi:
             err(f"{c['id']}: média de stats {avg:.1f} fora da faixa {lo}-{hi} de {c['rarity']}")
         c["average"] = round(avg, 1)
     q_by_char: dict[str, int] = {}

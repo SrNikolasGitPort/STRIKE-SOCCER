@@ -6,14 +6,14 @@
   "position": "Meia-Atacante (Admin)",
   "bio": "CLASSE ADMIN. Ambidestria 100%: nenhuma jogada tem pé fraco, chuta, passa e dribla com as duas pernas sem perder força, precisão ou tempo. Joga como um engenheiro: calcula o colapso da defesa antes dele acontecer.",
   "stats": {
-    "chute": 93,
-    "velocidade": 90,
-    "aceleracao": 90,
-    "drible": 93,
-    "passe": 91,
-    "defesa": 86,
-    "fisico": 88,
-    "visao": 97
+    "chute": 100,
+    "velocidade": 100,
+    "aceleracao": 100,
+    "drible": 100,
+    "passe": 100,
+    "defesa": 100,
+    "fisico": 100,
+    "visao": 100
   },
   "number": 1,
   "base_id": null,
@@ -50,5 +50,5 @@
   ],
   "evolution": null,
   "admin": true,
-  "average": 91.0
+  "average": 100.0
 }
