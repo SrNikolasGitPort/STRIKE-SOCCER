@@ -90,7 +90,7 @@ CHARS = [
          bio="O 'Imperador' do Bastard München. O chute de primeira mais rápido do mundo."),
     dict(id="nikolas", name="Nikolas", full="Nikolas Antony", rarity="world_class", pos="Meia-Atacante (Admin)", kit="admin", num=1, admin=True,
          stats=(100, 100, 100, 100, 100, 100, 100, 100), hair="short", hc="#0E1A33", hc2="#7FE9FF", eyes="#5CE1FF", skin="#EBC09A", aura="#2B6BFF",
-         bio="CLASSE ADMIN. Ambidestria 100%: nenhuma jogada tem pé fraco, chuta, passa e dribla com as duas pernas sem perder força, precisão ou tempo. Joga como um engenheiro: calcula o colapso da defesa antes dele acontecer."),
+         bio="O Admin do Jogo. CLASSE ADMIN: todos os atributos em 100, +8% velocidade, +12% força de chute, recarga 50% mais rápida, Fluxo 60% mais rápido e quase imune a atordoamento. Ambidestria 100%: nenhuma jogada tem pé fraco, chuta, passa e dribla com as duas pernas sem perder força, precisão ou tempo. Joga como um engenheiro: calcula o colapso da defesa antes dele acontecer."),
 ]
 
 # ------------------------------------------------------------------------ skills

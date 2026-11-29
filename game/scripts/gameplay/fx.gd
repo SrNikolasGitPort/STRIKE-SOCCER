@@ -383,6 +383,101 @@ func cinematic(target: Node3D, _title: String, _sub: String, _ono_key: String, c
 		rig.call("end_cinematic")
 
 
+
+## Cutscene de ROUBO (skill de defesa de Despertar): cada personagem tem um estilo próprio
+## (blink / pull / freeze / slash / quake / lightning / snare) + a câmera e cores dele.
+func steal_cinematic(thief: Node3D, victim: Node3D, color: Color) -> void:
+	if thief == null:
+		return
+	var prof: Dictionary = profile_of(thief)
+	var style: String = String(prof.get("steal", "blink"))
+	var ca: Color = Color(String(prof.get("a", color.to_html())))
+	var cb: Color = Color(String(prof.get("b", "#FFFFFF")))
+	var world: Node3D = thief.get_parent() as Node3D
+	if world == null:
+		return
+	var to: Vector3 = thief.global_position
+	var from: Vector3 = victim.global_position if victim != null and is_instance_valid(victim) else to + Vector3(2.0, 0.0, 0.0)
+	Sfx.play(String(prof.get("sting", "awaken")), -3.0)
+	flash(ca, 0.25, 0.55)
+	_steal_beam(world, from + Vector3(0, 1.0, 0), to + Vector3(0, 1.0, 0), ca if style != "freeze" else cb, style)
+	match style:
+		"blink":
+			burst(world, from + Vector3(0, 1.0, 0), ca, 30, 8.0, 0.6, 0.6, "star")
+			burst(world, to + Vector3(0, 1.0, 0), cb, 30, 8.0, 0.6, 0.6, "glow")
+			ring(world, from + Vector3(0, 0.1, 0), ca, 4.0, 0.5)
+		"pull":
+			for i: int in range(3):
+				ring(world, to + Vector3(0, 0.1 + 0.4 * float(i), 0), ca, 6.0 - 1.6 * float(i), 0.5 + 0.12 * float(i))
+			burst(world, from + Vector3(0, 0.6, 0), ca, 26, 6.0, 0.5, 0.6, "glow")
+		"freeze":
+			flash(Color.WHITE, 0.5, 0.7)
+			burst(world, from + Vector3(0, 1.0, 0), ca, 40, 5.0, 0.7, 1.0, "star")
+			ring(world, from + Vector3(0, 0.1, 0), cb, 5.0, 0.8)
+		"slash":
+			burst(world, from + Vector3(0, 1.1, 0), ca, 24, 9.0, 1.0, 0.45, "slash")
+			burst(world, from + Vector3(0, 1.0, 0), cb, 20, 6.0, 0.5, 0.6, "star")
+		"quake":
+			shockwave(world, to, ca, 6.0)
+			burst(world, to + Vector3(0, 0.2, 0), cb, 36, 7.0, 0.9, 0.9, "smoke")
+		"lightning":
+			var n: Node3D = SigScript.new()
+			n.call("setup", victim if victim != null else thief, "lightning", {"bolts": 4, "height": 12.0}, ca, 0.9, 1.0)
+			world.add_child(n)
+			burst(world, from + Vector3(0, 1.0, 0), cb, 24, 8.0, 0.5, 0.5, "star")
+		"snare":
+			var n2: Node3D = SigScript.new()
+			n2.call("setup", victim if victim != null else thief, "spiral", {"tex": "omni_snake", "count": 10, "radius": 2.4, "h0": 0.0, "h1": 2.6, "speed": 3.5, "size": 1.2}, ca, 1.0, 1.0)
+			world.add_child(n2)
+	var reduce: bool = bool(Game.settings.get("reduce_cutscenes", false))
+	if rig == null or reduce:
+		return
+	_cut_token += 1
+	var token: int = _cut_token
+	var cams: Dictionary = _cuts().get("cams", {})
+	var dur: float = 1.1
+	letterbox(true)
+	speedlines(true, ca)
+	rig.call("cinematic_ex", thief, cams.get(String(prof.get("cam", "orbit")), cams.get("orbit", {})), dur)
+	rig.call("shake", 0.45)
+	if not online:
+		Engine.time_scale = 0.2
+		await get_tree().create_timer(dur * 0.4, true, false, true).timeout
+		if token == _cut_token:
+			Engine.time_scale = 1.0
+	await get_tree().create_timer(dur * 0.6, true, false, true).timeout
+	if token == _cut_token:
+		flash(Color.WHITE, 0.35, 0.3)
+		letterbox(false)
+		speedlines(false)
+		rig.call("end_cinematic")
+
+
+## Feixe que liga a vítima ao ladrão da bola e some.
+func _steal_beam(world: Node3D, a: Vector3, b: Vector3, col: Color, style: String) -> void:
+	var span: float = maxf(a.distance_to(b), 0.2)
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var bm: BoxMesh = BoxMesh.new()
+	bm.size = Vector3(0.12 if style != "quake" else 0.3, 0.12, span)
+	mi.mesh = bm
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(col.r, col.g, col.b, 0.9)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(mi)
+	mi.global_position = (a + b) * 0.5
+	if a.distance_to(b) > 0.05:
+		mi.look_at(b, Vector3.UP)
+	var tw: Tween = mi.create_tween().set_ignore_time_scale(true)
+	tw.set_parallel(true)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.5)
+	tw.tween_property(mi, "scale", Vector3(0.1, 0.1, 1.0), 0.5)
+	tw.chain().tween_callback(mi.queue_free)
+
+
 const OMNI_PATH: String = "res://data/config/omni.json"
 const OmniScript = preload("res://scripts/gameplay/omni_dimension.gd")
 var _omni_cfg: Dictionary = {}

@@ -103,8 +103,6 @@ func _on_press(index: int, pos: Vector2) -> void:
 		if pos.distance_to(b["center"]) <= float(b["radius"]) * 1.15:
 			b["finger"] = index
 			Input.action_press(String(b["action"]))
-			if OS.has_feature("mobile"):
-				Input.vibrate_handheld(18 if key != "shoot" else 28)
 			if key == "shoot":
 				_shoot_y0 = pos.y
 			return

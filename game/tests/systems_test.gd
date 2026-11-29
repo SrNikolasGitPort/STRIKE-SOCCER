@@ -226,6 +226,40 @@ func _run() -> void:
 	m.call("_kickoff")
 	await _frames(3)
 
+	print("[7e] Chute curvo lógico + roubo em área + Nikolas")
+	var h_pos: Vector3 = (h as Node3D).global_position
+	var curve_ok: bool = true
+	for zz: float in [-6.0, 6.0]:
+		(h as Node3D).global_position = Vector3(10.0, h_pos.y, zz)
+		for dx: float in [1.0, -1.0]:
+			var aimv: Vector3 = Vector3(dx, 0.0, 0.0)
+			var sgn: float = float(h.call("curve_sign", aimv))
+			var bend_z: float = sgn * Vector3.UP.cross(aimv).z   # direção Z em que a Magnus empurra
+			if bend_z * zz <= 0.0:
+				curve_ok = false
+	_check(curve_ok, "chute curvo sempre curva para o lado do campo do jogador")
+	var skl: GDScript = load("res://scripts/gameplay/skills.gd") as GDScript
+	var ball_n: RigidBody3D = m.get("ball")
+	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
+	ball_n.call("reset_to", Vector3(11.0, 0.35, 0.0))
+	await _frames(2)
+	ball_n.set_meta("last_team", 1 - int(h.get("team")))
+	var grabbed: bool = bool(skl.call("_grab", h, 5.0, m, 0.5, 0.8))
+	_check(grabbed, "skill de defesa rouba a bola em área")
+	_check(int(ball_n.get_meta("last_team", -1)) == int(h.get("team")), "bola roubada passa a ser do time da skill")
+	(h as Node3D).global_position = h_pos
+	var steal_styles: int = 0
+	for cid2: String in ["isagi", "kaiser", "nikolas", "karasu"]:
+		h.set("char_id", cid2)
+		if String((fxn.call("profile_of", h) as Dictionary).get("steal", "")) != "":
+			steal_styles += 1
+	h.set("char_id", orig_id)
+	_check(steal_styles == 4, "estilo de cutscene de roubo por personagem (%d/4)" % steal_styles)
+	h.set("char_id", "nikolas")
+	_check(bool(h.call("_is_admin")), "passivas da Classe Admin ativas no Nikolas")
+	h.set("char_id", orig_id)
+	ball_n.call("reset_to", Vector3(0.0, 0.35, 0.0))
+
 	print("[7c] Classe Admin (Nikolas trancado por senha)")
 	var gs: Node = root.get_node("Game")
 	var nik: Dictionary = gs.call("character", "nikolas")

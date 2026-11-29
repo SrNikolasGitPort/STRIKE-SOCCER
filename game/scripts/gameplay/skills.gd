@@ -29,6 +29,8 @@ static func execute(p: Node, sk: Dictionary, arena: Node) -> bool:
 	var sid: String = String(sk.get("id", ""))
 	p.set("last_skill", sid)
 	var ok: bool = true
+	p.set_meta("did_steal", false)
+	p.set_meta("steal_victim", null)
 	match effect:
 		"shot":
 			ok = fire_shot(p, params, arena)
@@ -66,6 +68,10 @@ static func execute(p: Node, sk: Dictionary, arena: Node) -> bool:
 			ok = false
 	if ok:
 		_cutscene(p, sk, arena)
+		if bool(p.get_meta("did_steal", false)):
+			p.set_meta("did_steal", false)
+			if String(sk.get("cat", "")) != "normal":
+				_steal_cutscene(p, arena)
 		if arena != null and arena.has_method("on_skill"):
 			arena.call("on_skill", p, sk)
 	return ok
@@ -88,6 +94,55 @@ static func _cutscene(p: Node, sk: Dictionary, arena: Node) -> void:
 		fx.call("aura_pulse", p, big)
 		Sfx.play("skill_cast", -3.0)
 	fx.call("burst", arena, (p as Node3D).global_position + Vector3(0, 1.0, 0), col, 22, 6.0, 0.7, 0.6, "star")
+
+
+## Roubo em ÁREA (hitbox esférica): quem está conduzindo a bola dentro do raio perde a bola
+## (fica atordoado) e ela vai para o pé de quem usou a skill; bola solta adversária também.
+static func _grab(p: Node, radius: float, arena: Node, stun_s: float = 0.7, pull: float = 0.8) -> bool:
+	var ball: RigidBody3D = p.get("ball")
+	var pos: Vector3 = (p as Node3D).global_position
+	var team: int = int(p.get("team"))
+	var victim: Node = null
+	var best: float = radius
+	for o: Node in _team_players(arena, team, false):
+		if str(o.get("role")) == "keeper":
+			continue
+		var d: float = (o as Node3D).global_position.distance_to(pos)
+		if d < best and bool(o.call("has_ball")) and float(o.get("shield_t")) <= 0.0:
+			best = d
+			victim = o
+	var loose: bool = victim == null and ball.global_position.distance_to(pos) < radius and int(ball.get_meta("last_team", -1)) != team
+	if victim == null and not loose:
+		return false
+	if victim != null:
+		victim.call("stun", stun_s)
+		var kd: Vector3 = (victim as Node3D).global_position - pos
+		kd.y = 0.0
+		victim.set("velocity", kd.normalized() * 4.0)
+	var fwd: Vector3 = p.get("facing")
+	var spot: Vector3 = pos + fwd.normalized() * 0.8
+	spot.y = 0.35
+	var dir: Vector3 = spot - ball.global_position
+	dir.y = 0.0
+	ball.linear_velocity = dir.normalized() * minf(dir.length() * 6.0, 6.0 + 7.0 * pull)
+	ball.set_meta("last_team", team)
+	ball.set_meta("last_char", String(p.get("char_id")))
+	p.emit_signal("stole_ball", p)
+	p.call("add_flow", 6.0)
+	p.set_meta("did_steal", true)
+	p.set_meta("steal_victim", victim)
+	return true
+
+
+static func _steal_cutscene(p: Node, arena: Node) -> void:
+	var fx: Node = _fx(arena)
+	if fx == null:
+		return
+	var victim: Variant = p.get_meta("steal_victim", null)
+	var v: Node = victim as Node if victim != null and is_instance_valid(victim) else null
+	var human_involved: bool = bool(p.get("is_human")) or (v != null and bool(v.get("is_human")))
+	if human_involved:
+		fx.call("steal_cinematic", p, v, _color(p))
 
 
 # ---------------------------------------------------------------- chutes
@@ -116,12 +171,12 @@ static func fire_shot(p: Node, params: Dictionary, arena: Node) -> bool:
 	loft += float(p.get("in_elev")) * 0.85
 	p.set("in_elev", 0.0)
 	var curve_k: float = float(params.get("curve", 0.0))
-	var curve: float = curve_k * Config.f("kick.curve_spin") * float(p.get("side"))
+	var curve: float = absf(curve_k) * Config.f("kick.curve_spin") * float(p.call("curve_sign", aim))
 	if curve != 0.0:
 		# compensa a curva: mira para fora para a bola voltar ao gol (efeito Magnus)
 		var dist: float = maxf((goal - pos).length() * 0.8, 6.0)
 		var theta: float = 0.5 * absf(curve) * Config.f("ball.magnus_k") * dist / (Config.f("ball.mass") * maxf(power, 1.0)) * 0.75
-		theta = minf(theta, deg_to_rad(38.0)) * float(params.get("comp", 1.0))
+		theta = minf(theta, deg_to_rad(30.0)) * float(params.get("comp", 1.0))
 		aim = aim.rotated(Vector3.UP, -signf(curve) * theta)
 	p.call("do_kick", Vector3(aim.x, loft, aim.z), power, curve, "skill")
 	p.call("kick_anim_now")
@@ -171,7 +226,7 @@ static func _pass(p: Node, params: Dictionary, arena: Node) -> bool:
 		dir = dir.normalized()
 		mate = arena.call("best_pass_mate", p)
 	var speed: float = Config.f("kick.pass_speed") * float(params.get("speed", 1.1)) * (0.9 + float(p.call("stat", "passe")) / 500.0)
-	var curve: float = float(params.get("curve", 0.0)) * Config.f("kick.curve_spin") * float(p.get("side")) * 0.5
+	var curve: float = absf(float(params.get("curve", 0.0))) * Config.f("kick.curve_spin") * 0.5 * float(p.call("curve_sign", dir))
 	p.call("do_kick", Vector3(dir.x, float(params.get("loft", 0.04)), dir.z), speed, curve, "skill")
 	p.call("kick_anim_now")
 	Sfx.play("pass", -1.0)
@@ -208,29 +263,9 @@ static func _evade(p: Node, params: Dictionary) -> void:
 
 
 static func _steal(p: Node, params: Dictionary, arena: Node) -> void:
-	var radius: float = float(params.get("radius", 3.5))
-	var ball: RigidBody3D = p.get("ball")
+	var radius: float = float(params.get("radius", 3.5)) * 1.3
 	var pos: Vector3 = (p as Node3D).global_position
-	var team: int = int(p.get("team"))
-	var stolen: bool = false
-	# 1) rouba direto de quem está conduzindo a bola (alcance 1.3x), deixando o portador atordoado
-	for o: Node in _team_players(arena, team, false):
-		if str(o.get("role")) == "keeper":
-			continue
-		if (o as Node3D).global_position.distance_to(pos) < radius * 1.3 and bool(o.call("has_ball")) and float(o.get("shield_t")) <= 0.0:
-			o.call("stun", 0.7)
-			stolen = true
-	# 2) bola solta/adversária no raio é puxada para o pé
-	if stolen or (ball.global_position.distance_to(pos) < radius * 1.3 and int(ball.get_meta("last_team", -1)) != team):
-		var dir: Vector3 = pos - ball.global_position
-		dir.y = 0.0
-		ball.linear_velocity = dir.normalized() * (6.0 + 7.0 * float(params.get("pull", 0.8)))
-		ball.set_meta("last_team", team)
-		ball.set_meta("last_char", String(p.get("char_id")))
-		p.emit_signal("stole_ball", p)
-		stolen = true
-	if stolen:
-		p.call("add_flow", 6.0)
+	if _grab(p, radius, arena, 0.8, float(params.get("pull", 0.8))):
 		var fx: Node = _fx(arena)
 		if fx != null:
 			fx.call("shockwave", arena, pos, _color(p), radius * 0.8)
@@ -250,15 +285,7 @@ static func _shockwave(p: Node, params: Dictionary, arena: Node) -> void:
 			o.set("velocity", d.normalized() * float(params.get("knock", 3.0)) * 3.0)
 			if float(params.get("stun", 0.5)) >= 1.0 and o.has_method("knockdown"):
 				o.call("knockdown", float(params.get("stun", 0.5)))
-			if bool(o.call("has_ball")):
-				var ball0: RigidBody3D = p.get("ball")
-				ball0.linear_velocity = d.normalized() * -6.0 + Vector3(0.0, 2.0, 0.0)
-				ball0.set_meta("last_team", int(p.get("team")))
-	var ball: RigidBody3D = p.get("ball")
-	var bd: Vector3 = ball.global_position - pos
-	bd.y = 0.0
-	if bd.length() < radius * 0.8 and int(ball.get_meta("last_team", -1)) != int(p.get("team")):
-		ball.linear_velocity = bd.normalized() * 10.0
+	_grab(p, radius, arena, 0.5, 0.9)
 	var fx: Node = _fx(arena)
 	if fx != null:
 		fx.call("shockwave", arena, pos, _color(p), radius)
@@ -290,6 +317,7 @@ static func _buff(p: Node, params: Dictionary, arena: Node) -> void:
 static func _zone(p: Node, params: Dictionary, arena: Node) -> void:
 	if arena != null and arena.has_method("add_zone"):
 		arena.call("add_zone", (p as Node3D).global_position, float(params.get("radius", 6.0)), float(params.get("duration", 4.0)), float(params.get("slow", 0.5)), int(p.get("team")), _color(p))
+	_grab(p, float(params.get("radius", 6.0)) * 0.55, arena, 0.6, 0.8)
 	Sfx.play("stun", -2.0)
 
 
@@ -303,6 +331,7 @@ static func _block(p: Node, params: Dictionary, arena: Node) -> void:
 	if to_b.length() > 0.8:
 		p.call("start_dash", to_b.normalized(), 1.5, 0.3)
 	p.call("add_buff", "speed", 1.15, float(params.get("duration", 1.2)) + 0.8)
+	_grab(p, float(params.get("radius", 3.0)) * 1.4, arena, 0.7, 0.8)
 	var fx: Node = _fx(arena)
 	if fx != null:
 		fx.call("ring", arena, (p as Node3D).global_position, _color(p), float(params.get("radius", 3.0)) * 2.0, 0.5)
@@ -312,7 +341,7 @@ static func _block(p: Node, params: Dictionary, arena: Node) -> void:
 ## Metavisão: buff mínimo de velocidade, Ball Predict avançada, hitbox/interceptação (se houver)
 ## e a Dimensão Omnisférica do personagem (cúpula quadriculada com motivos).
 static func _vision(p: Node, params: Dictionary, arena: Node) -> void:
-	var dur: float = float(params.get("duration", 6.0))
+	var dur: float = float(params.get("duration", 6.0)) * 1.8   # Meta-Visão buffada
 	p.set("vision_t", dur)
 	p.set("vision_assist", float(params.get("assist", 0.9)))
 	var slow: float = float(params.get("slow", 0.7))
@@ -357,6 +386,7 @@ static func _mark(p: Node, params: Dictionary, arena: Node) -> void:
 		best.call("add_buff", "debuff_power", float(params.get("power_debuff", 0.75)), dur)
 		if bool(params.get("silence", false)):
 			best.set("silence_t", dur)
+		_grab(p, radius * 0.6, arena, 0.6, 0.8)
 		var fx: Node = _fx(arena)
 		if fx != null:
 			fx.call("burst", arena, (best as Node3D).global_position + Vector3(0, 1.0, 0), Color(1.0, 0.3, 0.3), 16, 3.0, 0.6, 0.8, "ring")

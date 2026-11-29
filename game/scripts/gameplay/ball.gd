@@ -4,6 +4,8 @@ extends RigidBody3D
 
 var _radius: float
 var _magnus_k: float
+var _kick_dir: Vector3 = Vector3.ZERO
+var _curve_max: float = 0.6   # rad: limite de desvio vs direção do chute
 var _max_speed: float
 var _trail: MeshInstance3D
 var _fx_trail: CPUParticles3D
@@ -124,7 +126,12 @@ func _physics_process(delta: float) -> void:
 	# Efeito (Magnus simplificado): só o giro vertical (curva lateral) gera força.
 	var v: Vector3 = linear_velocity
 	var spin_y: float = angular_velocity.y
-	if v.length() > 1.0 and absf(spin_y) > 0.5:
+	var turn_ok: bool = true
+	if _kick_dir != Vector3.ZERO:
+		var vh: Vector3 = Vector3(v.x, 0.0, v.z)
+		if vh.length() > 0.5:
+			turn_ok = absf(_kick_dir.signed_angle_to(vh.normalized(), Vector3.UP)) < _curve_max
+	if turn_ok and v.length() > 1.0 and absf(spin_y) > 0.5:
 		apply_central_force(Vector3(0.0, spin_y, 0.0).cross(v) * _magnus_k)
 	# Arrasto quadrático no ar + resistência de rolagem no chão (bola corre mais natural).
 	var sp: float = linear_velocity.length()
@@ -141,6 +148,7 @@ func _physics_process(delta: float) -> void:
 ## Chuta a bola. `direction` é normalizada; `spin_y` gera efeito lateral (curva).
 func kick(direction: Vector3, speed: float, spin_y: float = 0.0) -> void:
 	var dir: Vector3 = direction.normalized()
+	_kick_dir = Vector3(dir.x, 0.0, dir.z).normalized()
 	linear_velocity = dir * speed
 	# Giro visual de rolagem + giro vertical (efeito).
 	angular_velocity = Vector3.UP.cross(dir) * (speed / _radius) * 0.35 + Vector3(0.0, spin_y, 0.0)

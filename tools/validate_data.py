@@ -214,6 +214,8 @@ def check_content(loaded: dict[Path, object]) -> None:
     for cid, prof in cut["chars"].items():
         if prof["cam"] not in cut["cams"]:
             err(f"cutscene {cid}: câmera '{prof['cam']}' inexistente")
+        if prof.get("steal") not in ("blink", "pull", "freeze", "slash", "quake", "lightning", "snare"):
+            err(f"cutscene {cid}: estilo de roubo '{prof.get('steal')}' inválido")
         for mname in prof["motifs"]:
             m = cut["motifs"].get(mname)
             if m is None:

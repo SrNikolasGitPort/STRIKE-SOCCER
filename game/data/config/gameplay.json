@@ -28,7 +28,7 @@
     "friction": 0.6,
     "linear_damp": 0.1,
     "angular_damp": 0.8,
-    "magnus_k": 0.019,
+    "magnus_k": 0.014,
     "max_speed": 38.0,
     "air_drag": 0.005,
     "roll_resist": 0.9,

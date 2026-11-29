@@ -25,6 +25,8 @@ var _half_w: float = 23.0
 var _cell_scale: float = 1.0
 var _vec_mesh: ImmediateMesh = null
 var _vec_node: MeshInstance3D = null
+var _marks: Dictionary = {}   # instance_id -> {node, mat}
+var _ring_tex: Texture2D = null
 
 
 func setup(target: Node3D, config: Dictionary, duration: float) -> void:
@@ -187,6 +189,7 @@ func _process(delta: float) -> void:
 	_light.light_energy = 1.6 * power * open_k
 	if _vec_mesh != null:
 		_draw_vectors(open_amt)
+	_update_floor_marks(open_amt)
 	for m: Dictionary in _motifs:
 		m["ang"] = float(m["ang"]) + float(m["spd"]) * delta
 		var h: float = fmod(float(m["h"]) + _t * float(m["rise"]) * 3.0, 18.0)
@@ -228,3 +231,60 @@ func _draw_vectors(open_amt: float) -> void:
 		_vec_mesh.surface_set_color(goal_col)
 		_vec_mesh.surface_add_vertex(Vector3(g.x, 0.25, g.z))
 	_vec_mesh.surface_end()
+
+
+## Marcadores no CHÃO sob todos os jogadores: aliados no tom da dimensão, adversários em vermelho
+## (quem está com a bola pulsa mais forte). Dá a leitura de campo inteira da Meta-Visão.
+func _update_floor_marks(open_amt: float) -> void:
+	if follow == null or not is_instance_valid(follow):
+		return
+	if _ring_tex == null:
+		_ring_tex = load("res://assets/textures/vfx/ring.png") as Texture2D
+	var my_team: int = int(follow.get("team"))
+	var seen: Dictionary = {}
+	for n: Node in get_tree().get_nodes_in_group("players"):
+		if not (n is Node3D):
+			continue
+		var id: int = n.get_instance_id()
+		seen[id] = true
+		if not _marks.has(id):
+			var mi: MeshInstance3D = MeshInstance3D.new()
+			var q: QuadMesh = QuadMesh.new()
+			q.size = Vector2(2.4, 2.4)
+			mi.mesh = q
+			var mat: StandardMaterial3D = StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mat.albedo_texture = _ring_tex
+			mi.material_override = mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+			get_parent().add_child(mi)
+			_marks[id] = {"node": mi, "mat": mat}
+		var rec: Dictionary = _marks[id]
+		var node: MeshInstance3D = rec["node"]
+		var mat2: StandardMaterial3D = rec["mat"]
+		var ally: bool = int(n.get("team")) == my_team
+		var holder: bool = bool(n.call("has_ball")) if n.has_method("has_ball") else false
+		var c: Color = _col_b if ally else Color(1.0, 0.25, 0.3)
+		var pulse: float = 1.0 + (0.18 * sin(_t * 9.0) if holder else 0.05 * sin(_t * 4.0))
+		var sc: float = (1.35 if holder else 1.0) * pulse
+		node.global_position = Vector3((n as Node3D).global_position.x, 0.07, (n as Node3D).global_position.z)
+		node.scale = Vector3(sc, sc, sc)
+		node.rotation.z = _t * (1.5 if ally else -1.5)
+		mat2.albedo_color = Color(c.r, c.g, c.b, open_amt * (0.95 if holder else 0.7))
+	for id2: Variant in _marks.keys():
+		if not seen.has(id2):
+			var old: Dictionary = _marks[id2]
+			(old["node"] as Node).queue_free()
+			_marks.erase(id2)
+
+
+func _exit_tree() -> void:
+	for id3: Variant in _marks.keys():
+		var rec3: Dictionary = _marks[id3]
+		if is_instance_valid(rec3["node"]):
+			(rec3["node"] as Node).queue_free()
+	_marks.clear()

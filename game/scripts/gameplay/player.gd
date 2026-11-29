@@ -94,6 +94,13 @@ var _anim_time: float = 0.0
 var _tackle_cd: float = 0.0
 var _gcd: float = 0.0
 var _model: Node3D
+var _shin_l: Node3D
+var _shin_r: Node3D
+var _fore_l: Node3D
+var _fore_r: Node3D
+var _torso_mi: Node3D
+var _head_n: Node3D
+var _idle_t: float = 0.0
 var _leg_l: Node3D
 var _leg_r: Node3D
 var _arm_l: Node3D
@@ -139,6 +146,11 @@ func setup(character: Dictionary, team_index: int, human: bool = false) -> void:
 	_build_model(character.get("visual", {}))
 
 
+## Passivas da Classe Admin (Nikolas): o melhor personagem do jogo.
+func _is_admin() -> bool:
+	return char_id == "nikolas"
+
+
 func stamina_ratio() -> float:
 	return stamina / Config.f("player.stamina_max")
 
@@ -161,7 +173,7 @@ func buff(buff_name: String, default_value: float = 1.0) -> float:
 func stun(duration: float) -> void:
 	if immune_t > 0.0 or shield_t > 0.0:
 		return
-	stun_t = maxf(stun_t, duration)
+	stun_t = maxf(stun_t, duration * (0.4 if _is_admin() else 1.0))
 
 
 ## Barra de Fluxo = barra de Despertar: enche jogando; cheia, o jogador ativa o Despertar.
@@ -169,7 +181,7 @@ func add_flow(amount: float) -> void:
 	if awakened:
 		return
 	var was_full: bool = flow >= Config.f("flow.max")
-	flow = minf(flow + amount, Config.f("flow.max"))
+	flow = minf(flow + amount * (1.6 if _is_admin() else 1.0), Config.f("flow.max"))
 	if flow >= Config.f("flow.max") and not was_full and arena != null and arena.has_method("on_flow_full"):
 		arena.call("on_flow_full", self)
 
@@ -380,10 +392,24 @@ func _build_model(visual: Dictionary) -> void:
 	var kit_path: String = TEX + "kits/kit_" + String(kit.get("id", "bluelock")) + ".png"
 	var torso: MeshInstance3D = _part(_model, _capsule(0.25, 0.68), main, Vector3(0.0, 1.17, 0.0), Vector3(1.0, 1.0, 0.72))
 	torso.material_override = _mat(main, kit_path)
+	_torso_mi = torso
 	_part(_model, BoxMesh.new(), shorts, Vector3(0.0, 0.86, 0.0), Vector3(0.5, 0.26, 0.3))
+	_part(_model, _sphere(0.2), shorts, Vector3(0.0, 0.8, 0.02), Vector3(1.25, 0.9, 0.95))   # quadril
+	var neck: MeshInstance3D = _part(_model, _capsule(0.065, 0.2), skin, Vector3(0.0, 1.52, 0.0))
+	neck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_part(_model, _sphere(0.115), main, Vector3(-0.3, 1.42, 0.0))   # ombros
+	_part(_model, _sphere(0.115), main, Vector3(0.3, 1.42, 0.0))
+	var collar: MeshInstance3D = _part(_model, TorusMesh.new(), main.lightened(0.25), Vector3(0.0, 1.5, 0.0), Vector3(0.1, 0.1, 0.1))
+	(collar.mesh as TorusMesh).inner_radius = 0.7
+	(collar.mesh as TorusMesh).outer_radius = 1.0
+	collar.scale = Vector3(0.2, 0.2, 0.2)
 
 	var head: Node3D = _pivot(_model, Vector3(0.0, 1.64, 0.0))
-	_part(head, _sphere(0.17), skin, Vector3.ZERO)
+	_head_n = head
+	_part(head, _sphere(0.17), skin, Vector3.ZERO, Vector3(0.96, 1.04, 1.0))
+	_part(head, _sphere(0.06), skin, Vector3(-0.165, -0.01, 0.0), Vector3(0.5, 1.0, 0.8))   # orelhas
+	_part(head, _sphere(0.06), skin, Vector3(0.165, -0.01, 0.0), Vector3(0.5, 1.0, 0.8))
+	_part(head, _sphere(0.045), skin.darkened(0.05), Vector3(0.0, -0.035, -0.165), Vector3(0.8, 0.8, 0.8))   # nariz
 	_build_hair(head, String(visual.get("hair", "short")), hair, Color(accent_s) if accent_s != "" else hair, accent_s != "")
 	# Rosto em PNG (olhos/boca) numa placa à frente da cabeça (o modelo olha para -Z).
 	var face_path: String = TEX + "faces/face_" + char_id + ".png"
@@ -410,14 +436,34 @@ func _build_model(visual: Dictionary) -> void:
 
 	_leg_l = _pivot(_model, Vector3(-0.13, 0.85, 0.0))
 	_leg_r = _pivot(_model, Vector3(0.13, 0.85, 0.0))
+	var boot_c: Color = Color(0.07, 0.07, 0.09)
 	for leg: Node3D in [_leg_l, _leg_r]:
-		_part(leg, _capsule(0.1, 0.85), skin, Vector3(0.0, -0.425, 0.0))
-		_part(leg, _capsule(0.105, 0.5), main, Vector3(0.0, -0.58, 0.0))
-		_part(leg, BoxMesh.new(), Color(0.08, 0.08, 0.1), Vector3(0.0, -0.82, -0.05), Vector3(0.16, 0.1, 0.3))
+		_part(leg, _capsule(0.1, 0.5), skin, Vector3(0.0, -0.22, 0.0))
+		_part(leg, _capsule(0.118, 0.36), shorts, Vector3(0.0, -0.13, 0.0))
+		var shin: Node3D = _pivot(leg, Vector3(0.0, -0.43, 0.0))
+		_part(shin, _sphere(0.085), skin, Vector3.ZERO)   # joelho
+		_part(shin, _capsule(0.082, 0.5), skin, Vector3(0.0, -0.2, 0.0))
+		_part(shin, _capsule(0.092, 0.36), main, Vector3(0.0, -0.17, 0.0))   # meião
+		_part(shin, _capsule(0.1, 0.12), main.lightened(0.3), Vector3(0.0, -0.06, 0.0))   # faixa do meião
+		var boot: MeshInstance3D = _part(shin, BoxMesh.new(), boot_c, Vector3(0.0, -0.4, -0.05), Vector3(0.15, 0.1, 0.3))
+		_part(shin, BoxMesh.new(), Color(0.9, 0.9, 0.92), Vector3(0.0, -0.455, -0.05), Vector3(0.155, 0.025, 0.31))   # trava
+		_part(shin, _sphere(0.08), boot_c, Vector3(0.0, -0.38, 0.07), Vector3(1.0, 0.9, 1.1))   # calcanhar
+		boot.rotation = Vector3(0.0, 0.0, 0.0)
+		if leg == _leg_l:
+			_shin_l = shin
+		else:
+			_shin_r = shin
 	_arm_l = _pivot(_model, Vector3(-0.33, 1.4, 0.0))
 	_arm_r = _pivot(_model, Vector3(0.33, 1.4, 0.0))
 	for arm: Node3D in [_arm_l, _arm_r]:
-		_part(arm, _capsule(0.07, 0.6), main, Vector3(0.0, -0.28, 0.0))
+		_part(arm, _capsule(0.078, 0.36), main, Vector3(0.0, -0.15, 0.0))   # manga
+		var fore: Node3D = _pivot(arm, Vector3(0.0, -0.3, 0.0))
+		_part(fore, _capsule(0.062, 0.36), skin, Vector3(0.0, -0.14, 0.0))
+		_part(fore, _sphere(0.068), skin, Vector3(0.0, -0.31, 0.0))   # mão
+		if arm == _arm_l:
+			_fore_l = fore
+		else:
+			_fore_r = fore
 
 	var ring: MeshInstance3D = MeshInstance3D.new()
 	var torus: TorusMesh = TorusMesh.new()
@@ -553,7 +599,7 @@ func _tick_timers(delta: float) -> void:
 		in_awaken = false
 		try_awaken()
 	for k: Variant in cooldowns.keys():
-		cooldowns[k] = maxf(float(cooldowns[k]) - delta, 0.0)
+		cooldowns[k] = maxf(float(cooldowns[k]) - delta * (1.5 if _is_admin() else 1.0), 0.0)
 	for k: Variant in buffs.keys():
 		var b: Dictionary = buffs[k]
 		b["t"] = float(b["t"]) - delta
@@ -577,7 +623,7 @@ func _finish_dash() -> void:
 
 
 func _speed_total() -> float:
-	var m: float = _speed_mult * buff("speed") * buff("debuff_speed")
+	var m: float = _speed_mult * buff("speed") * buff("debuff_speed") * (1.08 if _is_admin() else 1.0)
 	if awakened:
 		m *= Config.f("awakening.speed_mult")
 	if arena != null and arena.has_method("zone_factor"):
@@ -586,7 +632,7 @@ func _speed_total() -> float:
 
 
 func power_total() -> float:
-	var m: float = _power_mult * buff("shot") * buff("debuff_power") * power_scale_once
+	var m: float = _power_mult * buff("shot") * buff("debuff_power") * power_scale_once * (1.12 if _is_admin() else 1.0)
 	if awakened:
 		m *= Config.f("awakening.power_mult")
 	return m
@@ -730,7 +776,7 @@ func _update_kicking(delta: float, wish: Vector3) -> void:
 			aim = aim.rotated(Vector3.UP, deg_to_rad(randf_range(-err, err)))
 			var curve: float = 0.0
 			if wish.length() > 0.3:
-				curve = clampf(aim.cross(wish.normalized()).y, -1.0, 1.0) * Config.f("kick.curve_spin")
+				curve = absf(clampf(aim.cross(wish.normalized()).y, -1.0, 1.0)) * Config.f("kick.curve_spin") * curve_sign(aim)
 			do_kick(Vector3(aim.x, shot_loft(), aim.z), shot_power(charge), curve, "shot")
 			in_elev = 0.0
 		charging = false
@@ -768,11 +814,41 @@ func _do_pass() -> void:
 	do_kick(Vector3(dirp.x, loft, dirp.z), spd, 0.0, "pass")
 
 
+## Regra do chute curvo: a bola sempre curva para o lado do campo em que o jogador está
+## (lado esquerdo -> curva p/ esquerda, lado direito -> curva p/ direita).
+## Spin positivo faz a força Magnus apontar para (UP x dir); devolve o sinal certo.
+func curve_sign(aim: Vector3) -> float:
+	var h: Vector3 = Vector3(aim.x, 0.0, aim.z)
+	if h.length() < 0.01:
+		return 1.0
+	var bend: Vector3 = Vector3.UP.cross(h.normalized())
+	var z_side: float = global_position.z
+	if absf(z_side) < 0.05:
+		z_side = bend.z
+	return 1.0 if bend.z * z_side >= 0.0 else -1.0
+
+
+## Sensação de impacto: tremor curto + FOV punch (só quem joga) e poeira de grama no pé.
+func _kick_feel(kind: String, speed: float) -> void:
+	if arena == null or kind == "pass":
+		return
+	var power_k: float = clampf(speed / 45.0, 0.2, 1.0)
+	if is_human:
+		var rg: Node = arena.get("rig")
+		if rg != null and not bool(rg.call("is_cinematic")):
+			rg.call("shake", 0.05 + 0.2 * power_k)
+			rg.call("punch_fov", 2.0 + 4.0 * power_k, 0.14)
+	var fxn: Node = arena.get("fx")
+	if fxn != null and power_k > 0.45:
+		fxn.call("burst", arena, global_position + Vector3(0.0, -0.8, 0.0), Color(0.78, 0.82, 0.6), int(6.0 + 10.0 * power_k), 3.0, 0.35, 0.45, "smoke")
+
+
 func do_kick(direction: Vector3, speed: float, spin_y: float, kind: String) -> void:
 	if ball == null:
 		return
 	ball.set_meta("trail_color", _aura_color())
 	ball.call("kick", direction, speed, spin_y)
+	_kick_feel(kind, speed)
 	ball.set_meta("last_team", team)
 	ball.set_meta("last_char", char_id)
 	ball.set_meta("last_player", index)
@@ -1145,6 +1221,30 @@ func _animate(delta: float) -> void:
 		_leg_r.rotation.x = 1.3 * (_kick_anim / KICK_ANIM_LEN)
 	elif charging:
 		_leg_r.rotation.x = -0.7 * charge
+	# --- articulações: joelhos, cotovelos, tronco, cabeça e respiração
+	_idle_t += delta
+	if _shin_l != null:
+		_shin_l.rotation.x = -amount * (0.25 + 1.0 * maxf(0.0, cos(_anim_time)))
+		_shin_r.rotation.x = -amount * (0.25 + 1.0 * maxf(0.0, -cos(_anim_time)))
+		if _kick_anim > 0.0:
+			_shin_r.rotation.x = -0.15
+		elif charging:
+			_shin_r.rotation.x = -1.1 * charge
+		if slide_t > 0.0 or fall_t > 0.0:
+			_shin_l.rotation.x = -0.1
+			_shin_r.rotation.x = -0.1
+		var elbow: float = -(0.35 + 0.8 * amount)
+		if stun_t > 0.0 or not is_on_floor():
+			elbow = -0.15
+		_fore_l.rotation.x = elbow
+		_fore_r.rotation.x = elbow
+		var lean: float = -amount * 0.14
+		_torso_mi.rotation.x = lerpf(_torso_mi.rotation.x, lean, clampf(10.0 * delta, 0.0, 1.0))
+		_torso_mi.rotation.y = lerpf(_torso_mi.rotation.y, swing * 0.2, clampf(10.0 * delta, 0.0, 1.0))
+		var breathe: float = 1.0 + 0.012 * sin(_idle_t * 2.6)
+		_torso_mi.scale = Vector3(1.0 * breathe, 1.0, 0.72 * breathe)
+		_head_n.position.y = 1.64 + 0.02 * absf(sin(_anim_time)) * amount
+		_head_n.rotation.x = lerpf(_head_n.rotation.x, -lean * 0.8, clampf(8.0 * delta, 0.0, 1.0))
 	var tilt: float = 0.0
 	if slide_t > 0.0:
 		tilt = 1.15

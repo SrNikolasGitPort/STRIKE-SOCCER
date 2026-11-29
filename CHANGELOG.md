@@ -5,6 +5,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## 1.0.0-beta (tag única)
 
 ### Ajustes pós-beta
+- Chute curvo lógico: curva sempre para o lado do campo do jogador (esquerda→esquerda, direita→direita), com limite de ângulo e menos efeito.
+- Skills de defesa roubam a bola em área; as de Despertar tocam cutscene de roubo própria de cada personagem (7 estilos).
+- Meta-Visão com +80% de duração e anéis no chão marcando aliados e adversários.
+- Nikolas: passivas de Classe Admin (velocidade, força, recarga, Fluxo, resistência a stun) e nova descrição.
+- Modelos 3D com joelhos, cotovelos, mãos, chuteiras, meiões, pescoço e orelhas; animação articulada; tremor/poeira nos chutes.
+- Áudio mobile: sem vibração nos botões, mix 48 kHz e buffer maior (menos falhas de som).
 - Cutscenes únicas por personagem (câmera, VFX, cores e som próprios) e sem textos de skill/Despertar.
 - Saque justo: parede invisível para quem não saca, valendo para jogador e adversário.
 - Bots mais fracos; chute curvo bem mais curvo; física da bola (arrasto, rolagem, rastro luminoso).
