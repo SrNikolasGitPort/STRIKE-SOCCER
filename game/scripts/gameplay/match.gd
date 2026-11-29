@@ -97,6 +97,8 @@ func _ready() -> void:
 	_finalize_setup()
 	Config.apply_quality(Config.quality_level, get_viewport(), sun)
 	_apply_env_quality()
+	var gov: Node = (load("res://scripts/core/perf_governor.gd") as GDScript).new()
+	add_child(gov)
 	Sfx.music("match_theme")
 	Sfx.crowd(true)
 	_new_match()

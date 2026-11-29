@@ -5,6 +5,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## 1.0.0-beta (tag única)
 
 ### Ajustes pós-beta
+- Sprint removido: o jogador corre sozinho gastando stamina (barra fica vermelha no fim); botões mobile reorganizados em arco ao redor do CHUTE.
+- Cabeceio: bola alta ao alcance da cabeça; segure Chute/Passe e o jogador pula e cabeceia.
+- Avatares em estilo Roblox (blocos, cabelo em blocos, rosto anime).
+- Meta-Visão: piso quadriculado animado no campo todo (ondas, ladrilhos piscando, ladrilho aceso sob cada jogador e a bola).
+- Meta-Visão do Nikolas fundida com o Olhar de Predador; Kaiser Impact muito mais rápido (chute mais veloz do jogo).
+- Estádio neon: anéis de LED, guirlandas coloridas, faixas "GOAL!!" e telões.
+- VFX de impacto 2D+3D nos chutes fortes; física de rolagem da bola; resolução dinâmica para manter o FPS.
 - Chute curvo lógico: curva sempre para o lado do campo do jogador (esquerda→esquerda, direita→direita), com limite de ângulo e menos efeito.
 - Skills de defesa roubam a bola em área; as de Despertar tocam cutscene de roubo própria de cada personagem (7 estilos).
 - Meta-Visão com +80% de duração e anéis no chão marcando aliados e adversários.

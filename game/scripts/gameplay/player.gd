@@ -66,6 +66,7 @@ var block_t: float = 0.0
 var block_r: float = 0.0
 var vision_t: float = 0.0
 var vision_assist: float = 0.0
+var predator_t: float = 0.0   # Olhar de Predador (fundido à Meta-Visão do Nikolas)
 var intercept_r: float = 0.0
 var silence_t: float = 0.0
 var dash_t: float = 0.0
@@ -310,6 +311,12 @@ func _part(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, scale_v: Vect
 	return mi
 
 
+func _box(w: float, h: float, d: float) -> BoxMesh:
+	var b: BoxMesh = BoxMesh.new()
+	b.size = Vector3(w, h, d)
+	return b
+
+
 func _capsule(radius: float, height: float) -> CapsuleMesh:
 	var c: CapsuleMesh = CapsuleMesh.new()
 	c.radius = radius
@@ -347,29 +354,39 @@ func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
 func _build_hair(head: Node3D, style: String, hair: Color, accent: Color, has_accent: bool) -> void:
 	if style == "bald":
 		return
-	var cap: MeshInstance3D = _part(head, _sphere(0.185), hair, Vector3(0.0, 0.06, 0.03), Vector3(1.0, 0.72, 1.0))
-	cap.position.y = 0.05
+	# Cabelo em blocos (estilo Roblox): topo, nuca, laterais e franja.
+	_part(head, _box(0.4, 0.12, 0.4), hair, Vector3(0.0, 0.2, 0.0))
+	_part(head, _box(0.4, 0.3, 0.1), hair, Vector3(0.0, 0.05, 0.17))
+	_part(head, _box(0.06, 0.2, 0.3), hair, Vector3(-0.2, 0.1, 0.02))
+	_part(head, _box(0.06, 0.2, 0.3), hair, Vector3(0.2, 0.1, 0.02))
+	var bang: Color = accent if has_accent else hair
+	_part(head, _box(0.4, 0.07, 0.08), bang, Vector3(0.0, 0.17, -0.19))
 	match style:
 		"spiky", "wild":
 			var n: int = 7 if style == "wild" else 5
-			var h: float = 0.3 if style == "wild" else 0.22
+			var h: float = 0.34 if style == "wild" else 0.26
 			for i: int in range(n):
 				var a: float = TAU * float(i) / float(n)
-				var cone: MeshInstance3D = _part(head, _cone(0.07, h), accent if (has_accent and i % 2 == 0) else hair,
-					Vector3(cos(a) * 0.1, 0.2, sin(a) * 0.1))
+				var cone: MeshInstance3D = _part(head, _cone(0.09, h), accent if (has_accent and i % 2 == 0) else hair,
+					Vector3(cos(a) * 0.12, 0.28, sin(a) * 0.12))
+				(cone.mesh as CylinderMesh).radial_segments = 4
 				cone.rotation = Vector3(sin(a) * 0.7, 0.0, -cos(a) * 0.7)
 		"bob":
-			_part(head, _capsule(0.2, 0.34), hair, Vector3(0.0, -0.03, 0.06), Vector3(1.0, 1.0, 0.9))
+			_part(head, _box(0.46, 0.3, 0.1), hair, Vector3(0.0, -0.06, 0.19))
+			_part(head, _box(0.06, 0.3, 0.3), hair, Vector3(-0.22, -0.04, 0.02))
+			_part(head, _box(0.06, 0.3, 0.3), hair, Vector3(0.22, -0.04, 0.02))
 		"ponytail":
-			var tail: MeshInstance3D = _part(head, _capsule(0.06, 0.4), hair, Vector3(0.0, 0.0, 0.22))
-			tail.rotation = Vector3(0.9, 0.0, 0.0)
+			var tail: MeshInstance3D = _part(head, _box(0.1, 0.42, 0.1), hair, Vector3(0.0, -0.05, 0.28))
+			tail.rotation = Vector3(0.5, 0.0, 0.0)
 		"pompadour":
-			var front: MeshInstance3D = _part(head, BoxMesh.new(), hair, Vector3(0.0, 0.2, -0.12), Vector3(0.3, 0.14, 0.3))
+			var front: MeshInstance3D = _part(head, _box(0.34, 0.14, 0.3), hair, Vector3(0.0, 0.3, -0.12))
 			front.rotation = Vector3(-0.4, 0.0, 0.0)
 		"long":
-			_part(head, _capsule(0.19, 0.62), hair, Vector3(0.0, -0.14, 0.1), Vector3(1.0, 1.0, 0.7))
+			_part(head, _box(0.44, 0.6, 0.1), hair, Vector3(0.0, -0.16, 0.2))
+			_part(head, _box(0.06, 0.5, 0.26), hair, Vector3(-0.22, -0.12, 0.05))
+			_part(head, _box(0.06, 0.5, 0.26), hair, Vector3(0.22, -0.12, 0.05))
 	if has_accent and style in ["short", "bob", "long", "pompadour", "ponytail"]:
-		_part(head, _sphere(0.08), accent, Vector3(0.0, 0.17, -0.07), Vector3(1.4, 0.5, 1.0))
+		_part(head, _box(0.16, 0.05, 0.1), accent, Vector3(0.0, 0.27, -0.08))
 
 
 func _build_model(visual: Dictionary) -> void:
@@ -390,33 +407,26 @@ func _build_model(visual: Dictionary) -> void:
 	add_child(_model)
 
 	var kit_path: String = TEX + "kits/kit_" + String(kit.get("id", "bluelock")) + ".png"
-	var torso: MeshInstance3D = _part(_model, _capsule(0.25, 0.68), main, Vector3(0.0, 1.17, 0.0), Vector3(1.0, 1.0, 0.72))
+	# Estilo Roblox: tronco, membros e cabeça em blocos; rosto anime em decalque.
+	var torso: MeshInstance3D = _part(_model, _box(0.62, 0.64, 0.32), main, Vector3(0.0, 1.12, 0.0))
 	torso.material_override = _mat(main, kit_path)
 	_torso_mi = torso
-	_part(_model, BoxMesh.new(), shorts, Vector3(0.0, 0.86, 0.0), Vector3(0.5, 0.26, 0.3))
-	_part(_model, _sphere(0.2), shorts, Vector3(0.0, 0.8, 0.02), Vector3(1.25, 0.9, 0.95))   # quadril
-	var neck: MeshInstance3D = _part(_model, _capsule(0.065, 0.2), skin, Vector3(0.0, 1.52, 0.0))
-	neck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_part(_model, _sphere(0.115), main, Vector3(-0.3, 1.42, 0.0))   # ombros
-	_part(_model, _sphere(0.115), main, Vector3(0.3, 1.42, 0.0))
-	var collar: MeshInstance3D = _part(_model, TorusMesh.new(), main.lightened(0.25), Vector3(0.0, 1.5, 0.0), Vector3(0.1, 0.1, 0.1))
-	(collar.mesh as TorusMesh).inner_radius = 0.7
-	(collar.mesh as TorusMesh).outer_radius = 1.0
-	collar.scale = Vector3(0.2, 0.2, 0.2)
+	_part(_model, _box(0.64, 0.2, 0.34), shorts, Vector3(0.0, 0.84, 0.0))   # shorts / quadril
+	_part(_model, _box(0.64, 0.06, 0.34), main.lightened(0.35), Vector3(0.0, 1.41, 0.0))   # gola/ombros
+	_part(_model, _box(0.64, 0.05, 0.345), main.darkened(0.25), Vector3(0.0, 0.96, 0.0))   # barra da camisa
 
-	var head: Node3D = _pivot(_model, Vector3(0.0, 1.64, 0.0))
+	var head: Node3D = _pivot(_model, Vector3(0.0, 1.62, 0.0))
 	_head_n = head
-	_part(head, _sphere(0.17), skin, Vector3.ZERO, Vector3(0.96, 1.04, 1.0))
-	_part(head, _sphere(0.06), skin, Vector3(-0.165, -0.01, 0.0), Vector3(0.5, 1.0, 0.8))   # orelhas
-	_part(head, _sphere(0.06), skin, Vector3(0.165, -0.01, 0.0), Vector3(0.5, 1.0, 0.8))
-	_part(head, _sphere(0.045), skin.darkened(0.05), Vector3(0.0, -0.035, -0.165), Vector3(0.8, 0.8, 0.8))   # nariz
+	var skull: MeshInstance3D = _part(head, _box(0.36, 0.36, 0.36), skin, Vector3.ZERO)
+	skull.scale = Vector3(1.0, 1.0, 1.0)
+	_part(head, _box(0.1, 0.08, 0.1), skin, Vector3(0.0, -0.22, 0.0))   # pescoço
 	_build_hair(head, String(visual.get("hair", "short")), hair, Color(accent_s) if accent_s != "" else hair, accent_s != "")
 	# Rosto em PNG (olhos/boca) numa placa à frente da cabeça (o modelo olha para -Z).
 	var face_path: String = TEX + "faces/face_" + char_id + ".png"
 	if ResourceLoader.exists(face_path):
 		var face: MeshInstance3D = MeshInstance3D.new()
 		var q: QuadMesh = QuadMesh.new()
-		q.size = Vector2(0.34, 0.17)
+		q.size = Vector2(0.36, 0.2)
 		face.mesh = q
 		var fm: StandardMaterial3D = StandardMaterial3D.new()
 		fm.albedo_texture = load(face_path)
@@ -424,42 +434,39 @@ func _build_model(visual: Dictionary) -> void:
 		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		fm.cull_mode = BaseMaterial3D.CULL_DISABLED
 		face.material_override = fm
-		face.position = Vector3(0.0, -0.01, -0.166)
+		face.position = Vector3(0.0, -0.01, -0.182)
 		face.rotation = Vector3(0.0, PI, 0.0)
 		face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		head.add_child(face)
 	if is_goat:
 		for sx: float in [-1.0, 1.0]:
-			var horn: MeshInstance3D = _part(head, _cone(0.05, 0.26), Color(0.95, 0.85, 0.5), Vector3(sx * 0.13, 0.22, 0.0))
+			var horn: MeshInstance3D = _part(head, _cone(0.05, 0.26), Color(0.95, 0.85, 0.5), Vector3(sx * 0.15, 0.3, 0.0))
 			horn.rotation = Vector3(0.0, 0.0, -sx * 0.5)
-		_part(head, _cone(0.05, 0.16), Color(0.9, 0.9, 0.9), Vector3(0.0, -0.2, -0.12)).rotation = Vector3(PI, 0.0, 0.0)
+		_part(head, _cone(0.05, 0.16), Color(0.9, 0.9, 0.9), Vector3(0.0, -0.22, -0.12)).rotation = Vector3(PI, 0.0, 0.0)
 
-	_leg_l = _pivot(_model, Vector3(-0.13, 0.85, 0.0))
-	_leg_r = _pivot(_model, Vector3(0.13, 0.85, 0.0))
+	_leg_l = _pivot(_model, Vector3(-0.16, 0.8, 0.0))
+	_leg_r = _pivot(_model, Vector3(0.16, 0.8, 0.0))
 	var boot_c: Color = Color(0.07, 0.07, 0.09)
 	for leg: Node3D in [_leg_l, _leg_r]:
-		_part(leg, _capsule(0.1, 0.5), skin, Vector3(0.0, -0.22, 0.0))
-		_part(leg, _capsule(0.118, 0.36), shorts, Vector3(0.0, -0.13, 0.0))
-		var shin: Node3D = _pivot(leg, Vector3(0.0, -0.43, 0.0))
-		_part(shin, _sphere(0.085), skin, Vector3.ZERO)   # joelho
-		_part(shin, _capsule(0.082, 0.5), skin, Vector3(0.0, -0.2, 0.0))
-		_part(shin, _capsule(0.092, 0.36), main, Vector3(0.0, -0.17, 0.0))   # meião
-		_part(shin, _capsule(0.1, 0.12), main.lightened(0.3), Vector3(0.0, -0.06, 0.0))   # faixa do meião
-		var boot: MeshInstance3D = _part(shin, BoxMesh.new(), boot_c, Vector3(0.0, -0.4, -0.05), Vector3(0.15, 0.1, 0.3))
-		_part(shin, BoxMesh.new(), Color(0.9, 0.9, 0.92), Vector3(0.0, -0.455, -0.05), Vector3(0.155, 0.025, 0.31))   # trava
-		_part(shin, _sphere(0.08), boot_c, Vector3(0.0, -0.38, 0.07), Vector3(1.0, 0.9, 1.1))   # calcanhar
-		boot.rotation = Vector3(0.0, 0.0, 0.0)
+		_part(leg, _box(0.27, 0.2, 0.3), shorts, Vector3(0.0, -0.08, 0.0))   # perna do shorts
+		_part(leg, _box(0.24, 0.26, 0.26), skin, Vector3(0.0, -0.26, 0.0))   # coxa
+		var shin: Node3D = _pivot(leg, Vector3(0.0, -0.4, 0.0))
+		_part(shin, _box(0.24, 0.3, 0.26), main, Vector3(0.0, -0.17, 0.0))   # meião
+		_part(shin, _box(0.255, 0.06, 0.275), main.lightened(0.35), Vector3(0.0, -0.06, 0.0))   # faixa do meião
+		_part(shin, _box(0.24, 0.1, 0.26), skin, Vector3(0.0, -0.02, 0.0)).scale = Vector3(0.9, 0.6, 0.9)
+		_part(shin, _box(0.25, 0.12, 0.38), boot_c, Vector3(0.0, -0.34, -0.05))   # chuteira
+		_part(shin, _box(0.255, 0.03, 0.39), Color(0.92, 0.92, 0.95), Vector3(0.0, -0.4, -0.05))   # sola
 		if leg == _leg_l:
 			_shin_l = shin
 		else:
 			_shin_r = shin
-	_arm_l = _pivot(_model, Vector3(-0.33, 1.4, 0.0))
-	_arm_r = _pivot(_model, Vector3(0.33, 1.4, 0.0))
+	_arm_l = _pivot(_model, Vector3(-0.42, 1.38, 0.0))
+	_arm_r = _pivot(_model, Vector3(0.42, 1.38, 0.0))
 	for arm: Node3D in [_arm_l, _arm_r]:
-		_part(arm, _capsule(0.078, 0.36), main, Vector3(0.0, -0.15, 0.0))   # manga
+		_part(arm, _box(0.22, 0.34, 0.24), main, Vector3(0.0, -0.15, 0.0))   # manga
 		var fore: Node3D = _pivot(arm, Vector3(0.0, -0.3, 0.0))
-		_part(fore, _capsule(0.062, 0.36), skin, Vector3(0.0, -0.14, 0.0))
-		_part(fore, _sphere(0.068), skin, Vector3(0.0, -0.31, 0.0))   # mão
+		_part(fore, _box(0.2, 0.26, 0.22), skin, Vector3(0.0, -0.13, 0.0))   # antebraço
+		_part(fore, _box(0.22, 0.12, 0.24), skin.darkened(0.04), Vector3(0.0, -0.3, 0.0))   # mão
 		if arm == _arm_l:
 			_fore_l = fore
 		else:
@@ -591,6 +598,7 @@ func _tick_timers(delta: float) -> void:
 	shield_t = maxf(shield_t - delta, 0.0)
 	block_t = maxf(block_t - delta, 0.0)
 	vision_t = maxf(vision_t - delta, 0.0)
+	predator_t = maxf(predator_t - delta, 0.0)
 	silence_t = maxf(silence_t - delta, 0.0)
 	if not awakened:
 		var rate: float = Config.f("flow.per_second_ball") if has_ball() else Config.f("flow.per_second")
@@ -640,7 +648,8 @@ func power_total() -> float:
 
 func _update_stamina(delta: float, moving: bool) -> void:
 	var s_max: float = Config.f("player.stamina_max")
-	var want_sprint: bool = controls_enabled and moving and in_sprint
+	# Sem botão de sprint: o humano corre sozinho enquanto houver stamina (bots seguem in_sprint).
+	var want_sprint: bool = controls_enabled and moving and (in_sprint or is_human)
 	if _sprinting:
 		if not want_sprint or stamina <= 0.0:
 			_sprinting = false
@@ -729,6 +738,8 @@ func aim_direction() -> Vector3:
 		var max_angle: float = deg_to_rad(Config.f("kick.aim_assist_angle_deg"))
 		if vision_t > 0.0:
 			max_angle *= 1.8
+		if predator_t > 0.0:
+			max_angle *= 1.9
 		if aim.angle_to(to_goal) < max_angle:
 			aim = aim.slerp(to_goal, aim_assist_strength()).normalized()
 	return aim
@@ -742,7 +753,67 @@ func ball_in_range(extra: float = 0.0) -> bool:
 	return d.length() <= Config.f("kick.range") + extra + buff("reach", 0.0) and ball.global_position.y < 1.9
 
 
+## Zona de cabeceio: bola a ~1.1-3.0 m de altura e perto na horizontal.
+func head_range() -> bool:
+	if ball == null:
+		return false
+	var d: Vector3 = ball.global_position - global_position
+	var y: float = ball.global_position.y - (global_position.y - Config.f("player.body_height") / 2.0)
+	d.y = 0.0
+	return d.length() <= 1.45 and y >= 1.1 and y <= 3.1
+
+
+## Bola alta vindo na direção do jogador (até ~3.2 m na horizontal) e acima da altura do corpo.
+func _head_jump_ok() -> bool:
+	if ball == null or not is_human:
+		return false
+	var d: Vector3 = ball.global_position - global_position
+	var y: float = ball.global_position.y
+	d.y = 0.0
+	return y > 2.0 and y < 4.5 and d.length() < 3.2 and ball.linear_velocity.y < 2.0
+
+
+func _do_header(power_k: float, as_pass: bool) -> void:
+	var aim: Vector3 = aim_direction()
+	var err: float = 3.0 + (1.0 - stat("chute") / 100.0) * 6.0
+	aim = aim.rotated(Vector3.UP, deg_to_rad(randf_range(-err, err)))
+	var spd: float
+	var loft: float
+	if as_pass:
+		spd = Config.f("kick.pass_speed") * 0.8
+		loft = 0.12
+		var mate: Node = arena.call("best_pass_mate", self) if arena != null and arena.has_method("best_pass_mate") else null
+		if mate != null:
+			var dm: Vector3 = (mate as Node3D).global_position - global_position
+			dm.y = 0.0
+			if dm.length() > 0.5:
+				aim = dm.normalized()
+				spd = clampf(dm.length() * 1.1 + 6.0, 9.0, 22.0)
+	else:
+		spd = lerpf(Config.f("kick.min_power"), Config.f("kick.max_power"), clampf(power_k, 0.0, 1.0)) * 0.85 * power_total()
+		loft = -0.12 if not is_on_floor() else 0.08
+		loft += in_elev * 0.6
+	_pose_header()
+	do_kick(Vector3(aim.x, loft, aim.z), spd, 0.0, "pass" if as_pass else "header")
+	Sfx.play("kick_medium", -4.0)
+	_kick_anim = 0.0
+
+
+func _pose_header() -> void:
+	if _head_n == null:
+		return
+	var tw: Tween = _head_n.create_tween()
+	tw.tween_property(_head_n, "rotation:x", 0.7, 0.07)
+	tw.tween_property(_head_n, "rotation:x", 0.0, 0.2)
+	if _torso_mi != null:
+		var tw2: Tween = _torso_mi.create_tween()
+		tw2.tween_property(_torso_mi, "rotation:x", 0.35, 0.07)
+		tw2.tween_property(_torso_mi, "rotation:x", 0.0, 0.2)
+
+
 func _shot_error_deg() -> float:
+	if predator_t > 0.0:
+		return 0.0
 	var base: float = Config.f("kick.error_deg") * clampf(1.3 - stat("chute") / 100.0, 0.3, 1.0)
 	if charge > Config.f("kick.sweet_hi"):
 		base += Config.f("kick.overcharge_error_deg") * (charge - Config.f("kick.sweet_hi")) / maxf(1.0 - Config.f("kick.sweet_hi"), 0.01)
@@ -766,9 +837,22 @@ func _update_kicking(delta: float, wish: Vector3) -> void:
 		charge = 0.0
 		_prev_shoot = in_shoot_held
 		return
+	# Cabeceio: bola alta ao alcance da cabeça. Segurando chute/passe com a bola alta chegando, o
+	# jogador pula sozinho; ao soltar (chute) ou tocar passe, cabeceia.
+	var high_ball: bool = head_range() and not (ball.global_position.y < 1.2 and ball_in_range())
+	if (in_shoot_held or in_pass) and is_on_floor() and _head_jump_ok() and stun_t <= 0.0:
+		in_jump = true
+	if in_pass and high_ball and _kick_cd <= 0.0:
+		_do_header(0.35, true)
+		in_pass = false
 	if in_shoot_held:
 		charging = true
 		charge = minf(charge + delta / Config.f("kick.charge_time_s"), 1.0)
+	elif charging and high_ball and _kick_cd <= 0.0:
+		_do_header(maxf(charge, 0.35), false)
+		in_elev = 0.0
+		charging = false
+		charge = 0.0
 	elif charging:
 		if ball_in_range() and _kick_cd <= 0.0:
 			var aim: Vector3 = aim_direction()
@@ -839,6 +923,9 @@ func _kick_feel(kind: String, speed: float) -> void:
 			rg.call("shake", 0.05 + 0.2 * power_k)
 			rg.call("punch_fov", 2.0 + 4.0 * power_k, 0.14)
 	var fxn: Node = arena.get("fx")
+	if fxn != null and power_k > 0.55:
+		var hit_p: Vector3 = ball.global_position if ball != null else global_position
+		fxn.call("impact", arena, hit_p, _aura_color(), Vector3(facing.x, 0.0, facing.z), power_k * (1.3 if kind == "skill" else 1.0))
 	if fxn != null and power_k > 0.45:
 		fxn.call("burst", arena, global_position + Vector3(0.0, -0.8, 0.0), Color(0.78, 0.82, 0.6), int(6.0 + 10.0 * power_k), 3.0, 0.35, 0.45, "smoke")
 
@@ -1242,8 +1329,8 @@ func _animate(delta: float) -> void:
 		_torso_mi.rotation.x = lerpf(_torso_mi.rotation.x, lean, clampf(10.0 * delta, 0.0, 1.0))
 		_torso_mi.rotation.y = lerpf(_torso_mi.rotation.y, swing * 0.2, clampf(10.0 * delta, 0.0, 1.0))
 		var breathe: float = 1.0 + 0.012 * sin(_idle_t * 2.6)
-		_torso_mi.scale = Vector3(1.0 * breathe, 1.0, 0.72 * breathe)
-		_head_n.position.y = 1.64 + 0.02 * absf(sin(_anim_time)) * amount
+		_torso_mi.scale = Vector3(breathe, 1.0, breathe)
+		_head_n.position.y = 1.62 + 0.02 * absf(sin(_anim_time)) * amount
 		_head_n.rotation.x = lerpf(_head_n.rotation.x, -lean * 0.8, clampf(8.0 * delta, 0.0, 1.0))
 	var tilt: float = 0.0
 	if slide_t > 0.0:

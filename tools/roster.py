@@ -255,10 +255,10 @@ sk("lorenzo_libero_pass", "don_lorenzo", "normal", "Lançamento de Líbero", "Li
 sk("lorenzo_ace_eater", "don_lorenzo", "awake", "Devorador de Ases", "Ace-Eater", "mark", 14, "gogogo", duration=5.0, radius=14.0, speed_debuff=0.7, power_debuff=0.6, silence=True, ref="apelido (sec.)")
 sk("lorenzo_libero_zone", "don_lorenzo", "awake", "Zona de Líbero", "Libero Zone", "zone", 15, "gong", radius=6.0, duration=4.5, slow=0.55, ref=ORIG)
 # ---- Kaiser
-sk("kaiser_impact", "kaiser", "normal", "Kaiser Impact", "Kaiser Impact", "shot", 6, "zudon", power=1.32, loft=0.06, aim=0.92, ref="cap. 162")
+sk("kaiser_impact", "kaiser", "normal", "Kaiser Impact", "Kaiser Impact", "shot", 6, "zudon", power=2.05, loft=0.05, aim=0.95, ref="cap. 162")
 sk("kaiser_offball", "kaiser", "normal", "Movimento Sem Bola", "Off the Ball Movements", "evade", 8, "shu", duration=1.3, speed=1.4, immune=True)
 sk("kaiser_pressure", "kaiser", "normal", "Domínio Sob Pressão", "Pressure Control", "buff", 9, "go", duration=2.5, shield=True, magnet=0.9, ref=ORIG)
-sk("kaiser_impact_evo", "kaiser", "awake", "Kaiser Impact Evoluído", "Evolved Kaiser Impact", "shot", 12, "zudon", power=1.65, loft=0.06, aim=1.0, ref=TBC)
+sk("kaiser_impact_evo", "kaiser", "awake", "Kaiser Impact Evoluído", "Evolved Kaiser Impact", "shot", 12, "zudon", power=2.6, loft=0.05, aim=1.0, ref=TBC)
 sk("kaiser_metavision", "kaiser", "awake", "Metavisão", "Metavision", "vision", 12, "kiin", duration=6.0, assist=1.0, slow=0.6, omni="kaiser", ref="sec. (confirmar)")
 
 # ------------------------------------------------------------------ missões Nel
@@ -282,11 +282,11 @@ ADM = "especificação do criador (Classe Admin)"
 sk("nikolas_collapse", "nikolas", "normal", "Cálculo de Colapso", "Collapse Shot", "shot", 8, "zudon", power=1.28, loft=0.1, curve=1.7, aim=1.0, ref=ADM)
 sk("nikolas_zigzag", "nikolas", "normal", "Engenharia em Zigue-Zague", "Zigzag Collapse", "dribble", 8, "zaa", pattern="zigzag", duration=1.8, speed=1.4, amp=34, freq=2.6, brk=1.3, ref=ADM)
 sk("nikolas_vector", "nikolas", "normal", "Interceptação Vetorial", "Vector Intercept", "steal", 9, "kiin", radius=5.2, pull=1.0, speed=1.35, ref=ADM)
-sk("nikolas_meta8d", "nikolas", "normal", "Meta-Visão 8D", "Meta-Vision 8D", "vision", 16, "kiin", duration=7.0, assist=1.0, intercept=3.5, omni="nikolas", ref=ADM)
+sk("nikolas_meta8d", "nikolas", "normal", "Meta-Visão Predadora 8D", "Predator Meta-Vision 8D", "vision", 14, "kiin", duration=8.0, assist=1.0, slow=0.45, intercept=6.0, predator=True, omni="nikolas", ref=ADM)
 sk("nikolas_singularity", "nikolas", "awake", "Voleio da Singularidade", "Singularity Volley", "shot", 14, "zudon", power=1.3, loft=0.3, curve=1.9, aim=1.0, air=True, ref=ADM)
 sk("nikolas_route", "nikolas", "awake", "Colapso de Rota", "Route Collapse", "steal", 12, "zaa", radius=6.5, pull=1.0, speed=1.5, ref=ADM)
 sk("nikolas_zigabs", "nikolas", "awake", "Zigue-Zague Absoluto", "Absolute Zigzag Overdrive", "dribble", 13, "zaa", pattern="zigzag", duration=2.4, speed=1.6, amp=46, freq=3.4, brk=1.8, ref=ADM)
-sk("nikolas_domain", "nikolas", "awake", "Domínio 8D Supremo", "Supreme 8D Domain", "vision", 18, "gong", duration=9.0, assist=1.0, intercept=5.0, slow=0.6, omni="nikolas", ref=ADM)
+sk("nikolas_domain", "nikolas", "awake", "Domínio 8D Supremo", "Supreme 8D Domain", "vision", 16, "gong", duration=11.0, assist=1.0, intercept=8.0, slow=0.35, predator=True, omni="nikolas", ref=ADM)
 
 
 def stats_dict(t):

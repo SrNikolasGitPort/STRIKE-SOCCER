@@ -28,7 +28,6 @@ func _ready() -> void:
 		"pass": {"col": Color(0.3, 0.9, 0.5), "action": "pass", "label": "PASSE", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
 		"jump": {"col": Color(0.85, 0.92, 1.0), "action": "jump", "label": "PULO", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
 		"lock": {"col": Color(0.45, 0.85, 1.0), "action": "lock", "label": "MIRA", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius") * 0.8, "finger": -1},
-		"sprint": {"col": Color(1.0, 0.55, 0.2), "action": "sprint", "label": "SPRINT", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
 		"dribble": {"col": Color(0.75, 0.5, 1.0), "action": "dribble", "label": "DRIBLE", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
 		"tackle": {"col": Color(1.0, 0.35, 0.4), "action": "tackle", "label": "CARRINHO", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
 		"awaken": {"col": Color(1.0, 0.85, 0.3), "action": "awaken", "label": "DESPERTAR", "center": Vector2.ZERO, "radius": Config.f("touch.button_small_radius"), "finger": -1},
@@ -55,14 +54,25 @@ func _layout() -> void:
 	var gap: float = 14.0
 	var shoot: Vector2 = Vector2(view.x - inset.z - m * 0.6 - big, view.y - inset.w - m * 0.6 - big)
 	_buttons["shoot"]["center"] = shoot
-	_buttons["pass"]["center"] = Vector2(shoot.x - big - small - gap, shoot.y + (big - small))
-	_buttons["jump"]["center"] = Vector2(shoot.x, shoot.y - big - small - gap)
+	# Botões em arco ao redor do CHUTE (alcance natural do polegar): anel 1 = ações frequentes,
+	# anel 2 = desarme e Despertar. Sem botão de sprint (a corrida é automática).
+	var r1: float = big + small + gap
+	var r2: float = r1 + small * 2.0 + gap
+	_buttons["pass"]["center"] = shoot + _arc(r1, 180.0)
+	_buttons["dribble"]["center"] = shoot + _arc(r1, 143.0)
+	_buttons["jump"]["center"] = shoot + _arc(r1, 106.0)
+	_buttons["tackle"]["center"] = shoot + _arc(r2, 168.0)
+	_buttons["awaken"]["center"] = shoot + _arc(r2, 124.0)
 	_buttons["lock"]["center"] = Vector2(view.x - inset.z - 50.0, 130.0 + inset.y)
-	_buttons["sprint"]["center"] = Vector2(shoot.x - big - small - gap, shoot.y - small * 2.0 - gap + (big - small))
-	_buttons["dribble"]["center"] = Vector2(shoot.x - big - small * 3.0 - gap * 2.0, shoot.y + (big - small))
-	_buttons["tackle"]["center"] = Vector2(shoot.x - big - small * 3.0 - gap * 2.0, shoot.y - small * 2.0 - gap + (big - small))
-	_buttons["awaken"]["center"] = Vector2(shoot.x, shoot.y - big - small * 3.0 - gap * 2.0)
 	_buttons["reset"]["center"] = Vector2(view.x - inset.z - 50.0, 215.0 + inset.y)
+	for key: String in _buttons.keys():
+		var c: Vector2 = _buttons[key]["center"]
+		var r: float = float(_buttons[key]["radius"])
+		_buttons[key]["center"] = Vector2(clampf(c.x, inset.x + r, view.x - inset.z - r), clampf(c.y, inset.y + r, view.y - inset.w - r))
+
+
+func _arc(radius: float, deg: float) -> Vector2:
+	return Vector2(cos(deg_to_rad(deg)), -sin(deg_to_rad(deg))) * radius
 
 
 func _process(_delta: float) -> void:

@@ -341,3 +341,105 @@ func _build_scenery() -> void:
 			var tz: float = sz * (out_z + 4.0)
 			_box(self, Vector3(tx, 9.0, tz), Vector3(0.5, 18.0, 0.5), _mat(Color(0.35, 0.37, 0.45), 0.6))
 			_box(self, Vector3(tx, 18.4, tz), Vector3(4.0, 1.6, 0.8), _mat(Color(1.0, 0.98, 0.88), 0.4, 3.0))
+	_build_neon(out_x, out_z)
+
+
+## Estádio neon (como no jogo de referência): anéis de LED azul-branco, guirlandas coloridas,
+## faixas "GOAL!!" e telão com o nome do jogo. Tudo emissivo (o glow do ambiente faz o resto).
+func _build_neon(out_x: float, out_z: float) -> void:
+	var neon_a: StandardMaterial3D = _mat(Color(0.35, 0.6, 1.0), 0.4, 3.2)
+	var neon_b: StandardMaterial3D = _mat(Color(0.95, 0.97, 1.0), 0.4, 3.6)
+	for ring_i: int in range(2):
+		var y: float = 7.2 + float(ring_i) * 1.4
+		var ox: float = out_x + 12.5 + float(ring_i) * 1.2
+		var oz: float = out_z + 12.5 + float(ring_i) * 1.2
+		var mat: StandardMaterial3D = neon_b if ring_i == 0 else neon_a
+		_box(self, Vector3(0.0, y, -oz), Vector3(ox * 2.0, 0.22, 0.22), mat)
+		_box(self, Vector3(0.0, y, oz), Vector3(ox * 2.0, 0.22, 0.22), mat)
+		_box(self, Vector3(-ox, y, 0.0), Vector3(0.22, 0.22, oz * 2.0), mat)
+		_box(self, Vector3(ox, y, 0.0), Vector3(0.22, 0.22, oz * 2.0), mat)
+	# Guirlandas de luzes coloridas (MultiMesh de esferinhas emissivas, em curva suave).
+	var bunting: MultiMesh = MultiMesh.new()
+	bunting.transform_format = MultiMesh.TRANSFORM_3D
+	bunting.use_colors = true
+	var sm: SphereMesh = SphereMesh.new()
+	sm.radius = 0.16
+	sm.height = 0.32
+	sm.radial_segments = 6
+	sm.rings = 3
+	bunting.mesh = sm
+	var cols: Array[Color] = [Color(1.0, 0.3, 0.7), Color(0.3, 1.0, 0.5), Color(1.0, 0.9, 0.25), Color(0.3, 0.8, 1.0), Color(1.0, 0.5, 0.2)]
+	var xf: Array[Transform3D] = []
+	var cc: Array[Color] = []
+	var by: float = 5.6
+	var bx: float = out_x + 10.0
+	var bz: float = out_z + 10.0
+	for sz: float in [-1.0, 1.0]:
+		var x: float = -bx
+		var k: int = 0
+		while x <= bx:
+			var sag: float = 0.6 * sin(fmod(x + bx, 12.0) / 12.0 * PI)
+			xf.append(Transform3D(Basis(), Vector3(x, by - sag, sz * bz)))
+			cc.append(cols[k % cols.size()])
+			k += 1
+			x += 1.3
+	for sx: float in [-1.0, 1.0]:
+		var z: float = -bz
+		var k2: int = 0
+		while z <= bz:
+			var sag2: float = 0.6 * sin(fmod(z + bz, 12.0) / 12.0 * PI)
+			xf.append(Transform3D(Basis(), Vector3(sx * bx, by - sag2, z)))
+			cc.append(cols[k2 % cols.size()])
+			k2 += 1
+			z += 1.3
+	bunting.instance_count = xf.size()
+	for i: int in range(xf.size()):
+		bunting.set_instance_transform(i, xf[i])
+		bunting.set_instance_color(i, cc[i])
+	var bmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	bmi.multimesh = bunting
+	var bm: StandardMaterial3D = StandardMaterial3D.new()
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.vertex_color_use_as_albedo = true
+	bmi.material_override = bm
+	bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(bmi)
+	# Faixas "GOAL!!" diante das arquibancadas.
+	var x2: float = -out_x + 6.0
+	var gi: int = 0
+	while x2 < out_x - 4.0:
+		for sz2: float in [-1.0, 1.0]:
+			_banner(Vector3(x2, 2.2, sz2 * (out_z + 1.9)), 0.0 if sz2 > 0.0 else PI, "GOAL!!", gi)
+		x2 += 14.0
+		gi += 1
+	# Telões nas duas pontas.
+	for sx2: float in [-1.0, 1.0]:
+		var panel: MeshInstance3D = _box(self, Vector3(sx2 * (out_x + 9.0), 6.5, 0.0), Vector3(0.4, 4.0, 14.0), _mat(Color(0.04, 0.07, 0.2), 0.5, 0.6))
+		panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var lab: Label3D = Label3D.new()
+		lab.text = "STRIKE SOCCER\nWAWA"
+		lab.font_size = 160
+		lab.pixel_size = 0.012
+		lab.modulate = Color(0.55, 0.85, 1.0)
+		lab.outline_modulate = Color(0.1, 0.2, 0.7)
+		lab.outline_size = 24
+		lab.shaded = false
+		lab.no_depth_test = false
+		lab.position = Vector3(sx2 * (out_x + 8.75), 6.5, 0.0)
+		lab.rotation = Vector3(0.0, -PI / 2.0 * sx2, 0.0)
+		add_child(lab)
+
+
+func _banner(pos: Vector3, yaw: float, text: String, idx: int) -> void:
+	var lab: Label3D = Label3D.new()
+	lab.text = text
+	lab.font_size = 120
+	lab.pixel_size = 0.01
+	var cols: Array[Color] = [Color(1.0, 0.85, 0.2), Color(0.4, 0.8, 1.0), Color(1.0, 0.4, 0.6)]
+	lab.modulate = cols[idx % cols.size()]
+	lab.outline_modulate = Color(0.05, 0.05, 0.2)
+	lab.outline_size = 20
+	lab.shaded = false
+	lab.position = pos
+	lab.rotation = Vector3(0.0, yaw + PI, 0.0)
+	add_child(lab)

@@ -141,6 +141,16 @@ func _physics_process(delta: float) -> void:
 		if grounded:
 			decel += Config.f("ball.roll_resist")
 		linear_velocity -= linear_velocity.normalized() * minf(decel * delta, sp)
+	# Física de rolagem: no chão a bola rola sem deslizar (giro acompanha a velocidade) e
+	# quicadinhas minúsculas são absorvidas (nada de bola "tremendo" no gramado).
+	if global_position.y <= _radius + 0.05:
+		var vh: Vector3 = Vector3(linear_velocity.x, 0.0, linear_velocity.z)
+		var roll: Vector3 = Vector3.UP.cross(vh) / _radius
+		angular_velocity.x = lerpf(angular_velocity.x, roll.x, 0.2)
+		angular_velocity.z = lerpf(angular_velocity.z, roll.z, 0.2)
+		if absf(linear_velocity.y) < 1.1:
+			linear_velocity.y = 0.0
+		angular_velocity.y *= 0.985   # o efeito perde força ao contato com a grama
 	if linear_velocity.length() > _max_speed:
 		linear_velocity = linear_velocity.normalized() * _max_speed
 

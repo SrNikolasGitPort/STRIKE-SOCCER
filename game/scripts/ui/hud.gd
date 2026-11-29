@@ -265,6 +265,7 @@ func update_bars(stamina_ratio: float, charge: float, charging: bool) -> void:
 		_elev_bar.visible = e > 0.02 or charging
 		_elev_bar.value = e
 	_stamina_bar.value = stamina_ratio
+	_stamina_bar.modulate = Color(1.0, 0.45, 0.35) if stamina_ratio < 0.25 else Color.WHITE
 	_power_bar.visible = charging
 	_power_bar.value = charge
 	_fps.visible = bool(Game.settings.get("show_fps", false)) or OS.is_debug_build()

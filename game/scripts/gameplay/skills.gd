@@ -345,8 +345,18 @@ static func _vision(p: Node, params: Dictionary, arena: Node) -> void:
 	p.set("vision_t", dur)
 	p.set("vision_assist", float(params.get("assist", 0.9)))
 	var slow: float = float(params.get("slow", 0.7))
+	var predator: bool = bool(params.get("predator", false))
 	for o: Node in _team_players(arena, int(p.get("team")), false):
-		o.call("add_buff", "debuff_speed", lerpf(1.0, slow, 0.5), dur * 0.6)
+		if predator:
+			# Olhar de Predador: adversários lentos e fracos durante toda a Meta-Visão
+			o.call("add_buff", "debuff_speed", lerpf(1.0, slow, 0.8), dur)
+			o.call("add_buff", "debuff_power", 0.8, dur)
+		else:
+			o.call("add_buff", "debuff_speed", lerpf(1.0, slow, 0.5), dur * 0.6)
+	if predator:
+		p.set("predator_t", dur)
+		p.call("add_buff", "shot", 1.15, dur)
+		p.call("add_buff", "magnet", 0.8, dur)
 	var sp: float = maxf(Config.f("predict.vision_speed_min"), float(p.call("buff", "speed")))
 	p.call("add_buff", "speed", sp, dur)
 	var icpt: float = float(params.get("intercept", 0.0))

@@ -4,6 +4,7 @@ extends Node3D
 ## corvos, rosas com espinhos, círculos dourados...), faíscas e luz colorida.
 
 const DOME_SHADER: String = "res://assets/shaders/omni_dome.gdshader"
+const TILES_SHADER: String = "res://assets/shaders/omni_tiles.gdshader"
 const FLOOR_SHADER: String = "res://assets/shaders/omni_floor.gdshader"
 const MOTIF_DIR: String = "res://assets/textures/vfx/omni_"
 
@@ -27,6 +28,9 @@ var _vec_mesh: ImmediateMesh = null
 var _vec_node: MeshInstance3D = null
 var _marks: Dictionary = {}   # instance_id -> {node, mat}
 var _ring_tex: Texture2D = null
+var _tiles_mat: ShaderMaterial = null
+var _marks_img: Image = null
+var _marks_tex: ImageTexture = null
 
 
 func setup(target: Node3D, config: Dictionary, duration: float) -> void:
@@ -81,6 +85,7 @@ func _ready() -> void:
 	floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(floor_mi)
 
+	_build_tiles()
 	_build_motifs()
 	_build_sparks()
 
@@ -235,9 +240,55 @@ func _draw_vectors(open_amt: float) -> void:
 
 ## Marcadores no CHÃO sob todos os jogadores: aliados no tom da dimensão, adversários em vermelho
 ## (quem está com a bola pulsa mais forte). Dá a leitura de campo inteira da Meta-Visão.
+func _build_tiles() -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var q: QuadMesh = QuadMesh.new()
+	q.size = Vector2((_half_l + 6.0) * 2.0, (_half_w + 6.0) * 2.0)
+	mi.mesh = q
+	mi.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	mi.position = Vector3(0.0, 0.055, 0.0)
+	_tiles_mat = ShaderMaterial.new()
+	_tiles_mat.shader = load(TILES_SHADER)
+	_marks_img = Image.create(32, 1, false, Image.FORMAT_RGBAF)
+	_marks_tex = ImageTexture.create_from_image(_marks_img)
+	_tiles_mat.set_shader_parameter("marks_tex", _marks_tex)
+	_tiles_mat.set_shader_parameter("col_grid", _col_b)
+	_tiles_mat.set_shader_parameter("col_ally", Color(0.3, 0.95, 1.0))
+	_tiles_mat.set_shader_parameter("half_size", Vector2(_half_l + 1.5, _half_w + 1.5))
+	mi.material_override = _tiles_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+func _update_tiles(open_amt: float) -> void:
+	if _tiles_mat == null or follow == null or not is_instance_valid(follow):
+		return
+	var n: int = 0
+	var my_team: int = int(follow.get("team"))
+	for pl: Node in get_tree().get_nodes_in_group("players"):
+		if n >= 31 or not (pl is Node3D):
+			continue
+		var pp: Vector3 = (pl as Node3D).global_position
+		var kind: float = 1.0 if int(pl.get("team")) == my_team else 2.0
+		var hb: float = 1.0 if (pl.has_method("has_ball") and bool(pl.call("has_ball"))) else 0.0
+		_marks_img.set_pixel(n, 0, Color(pp.x, pp.z, kind, hb))
+		n += 1
+	var ball: Node = follow.get("ball")
+	if ball != null and n < 32:
+		var bp: Vector3 = (ball as Node3D).global_position
+		_marks_img.set_pixel(n, 0, Color(bp.x, bp.z, 3.0, 0.0))
+		n += 1
+	_marks_tex.update(_marks_img)
+	_tiles_mat.set_shader_parameter("mark_count", n)
+	_tiles_mat.set_shader_parameter("origin", Vector2(follow.global_position.x, follow.global_position.z))
+	_tiles_mat.set_shader_parameter("open_amt", open_amt)
+	_tiles_mat.set_shader_parameter("t_s", _t)
+
+
 func _update_floor_marks(open_amt: float) -> void:
 	if follow == null or not is_instance_valid(follow):
 		return
+	_update_tiles(open_amt)
 	if _ring_tex == null:
 		_ring_tex = load("res://assets/textures/vfx/ring.png") as Texture2D
 	var my_team: int = int(follow.get("team"))

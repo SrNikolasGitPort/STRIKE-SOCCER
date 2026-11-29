@@ -165,6 +165,42 @@ func ring(world: Node3D, pos: Vector3, color: Color, max_scale: float = 9.0, lif
 	tw.chain().tween_callback(mi.queue_free)
 
 
+## Impacto 2D+3D (estilo anime): estrela e corte em billboard (2D) + anel no chão, faíscas e
+## linhas de velocidade (3D) na direção do chute.
+func impact(world: Node3D, pos: Vector3, color: Color, dir: Vector3, power: float) -> void:
+	var k: float = clampf(power, 0.2, 1.6)
+	for spec: Array in [["vfx/star.png", 1.6, Color.WHITE], ["vfx/slash.png", 2.6, color], ["vfx/glow.png", 2.2, color]]:
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		var q: QuadMesh = QuadMesh.new()
+		q.size = Vector2(1.0, 1.0)
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.billboard_keep_scale = true
+		mat.albedo_texture = tex(String(spec[0]))
+		var c: Color = spec[2]
+		mat.albedo_color = Color(c.r, c.g, c.b, 1.0)
+		mat.no_depth_test = true
+		q.material = mat
+		mi.mesh = q
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = pos
+		mi.scale = Vector3.ONE * 0.3
+		world.add_child(mi)
+		var big: float = float(spec[1]) * k
+		var tw: Tween = mi.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(mi, "scale", Vector3.ONE * big, 0.16).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.22).set_delay(0.04)
+		tw.chain().tween_callback(mi.queue_free)
+	ring(world, Vector3(pos.x, 0.0, pos.z), color, 3.5 * k, 0.35)
+	var d: Vector3 = Vector3(dir.x, 0.0, dir.z)
+	if d.length() > 0.1:
+		burst(world, pos + d.normalized() * 0.4, color, int(10.0 + 14.0 * k), 9.0 * k, 0.35, 0.4, "star")
+
+
 func shockwave(world: Node3D, pos: Vector3, color: Color, radius: float) -> void:
 	ring(world, pos, color, radius * 2.2, 0.6)
 	ring(world, pos, Color(1, 1, 1, 0.8), radius * 1.4, 0.4)

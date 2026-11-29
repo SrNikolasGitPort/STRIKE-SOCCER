@@ -255,6 +255,15 @@ func _run() -> void:
 			steal_styles += 1
 	h.set("char_id", orig_id)
 	_check(steal_styles == 4, "estilo de cutscene de roubo por personagem (%d/4)" % steal_styles)
+	# cabeceio: bola na altura da cabeça, perto do jogador
+	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
+	ball_n.call("reset_to", Vector3(10.5, 1.9, 0.0))
+	await _frames(1)
+	_check(bool(h.call("head_range")), "bola alta ao alcance da cabeça permite cabeceio")
+	ball_n.call("reset_to", Vector3(10.5, 0.35, 0.0))
+	await _frames(2)
+	_check(not bool(h.call("head_range")), "bola no chão não é cabeceio")
+	(h as Node3D).global_position = h_pos
 	h.set("char_id", "nikolas")
 	_check(bool(h.call("_is_admin")), "passivas da Classe Admin ativas no Nikolas")
 	h.set("char_id", orig_id)
