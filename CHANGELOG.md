@@ -5,6 +5,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## 1.0.0-beta (tag única)
 
 ### Ajustes pós-beta
+- Cutscenes únicas por personagem (câmera, VFX, cores e som próprios) e sem textos de skill/Despertar.
+- Saque justo: parede invisível para quem não saca, valendo para jogador e adversário.
+- Bots mais fracos; chute curvo bem mais curvo; física da bola (arrasto, rolagem, rastro luminoso).
+- Botões mobile redesenhados (cores, brilho, vibração, anel de Despertar); ambiente com bloom, névoa, SSAO e luz de contorno.
+- Nikolas (Admin) com todos os status 100.
 - Novo personagem: **Nikolas (Classe Admin)**, trancado por senha, com Ambidestria, 4 skills + 4 de Despertar e Meta-Visão 8D.
 - Botão de drible: só pedalada (sem zigzag). Skills de drible seguem com variações.
 - Câmera para cima = chute alto (chute normal, skills de chute e tiros múltiplos).
