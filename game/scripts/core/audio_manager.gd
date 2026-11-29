@@ -4,13 +4,14 @@ extends Node
 
 const SFX_DIR: String = "res://assets/audio/sfx/"
 const MUSIC_DIR: String = "res://assets/audio/music/"
-const POOL_SIZE: int = 14
+const POOL_SIZE: int = 24
 
 var _cache: Dictionary = {}
 var _pool: Array[AudioStreamPlayer] = []
 var _music: AudioStreamPlayer
 var _crowd: AudioStreamPlayer
 var _music_name: String = ""
+var _last_play: Dictionary = {}   # nome -> ms do último disparo (anti-metralhadora)
 
 
 func _ready() -> void:
@@ -29,7 +30,23 @@ func _ready() -> void:
 	_crowd.bus = "SFX"
 	_crowd.volume_db = -12.0
 	add_child(_crowd)
+	_add_limiter("Master")
 	apply_volumes()
+
+
+## Limitador no Master: evita estalos/cortes quando muitos sons tocam juntos (celular).
+func _add_limiter(bus_name: String) -> void:
+	var idx: int = AudioServer.get_bus_index(bus_name)
+	if idx < 0:
+		return
+	for i: int in range(AudioServer.get_bus_effect_count(idx)):
+		if AudioServer.get_bus_effect(idx, i) is AudioEffectLimiter:
+			return
+	var lim: AudioEffectLimiter = AudioEffectLimiter.new()
+	lim.ceiling_db = -1.0
+	lim.threshold_db = -4.0
+	lim.soft_clip_db = 2.0
+	AudioServer.add_bus_effect(idx, lim)
 
 
 func _ensure_bus(bus_name: String) -> void:
@@ -73,13 +90,30 @@ func play(sfx_name: String, volume_db: float = 0.0, pitch_var: float = 0.06) -> 
 	var s: AudioStream = _stream(SFX_DIR + sfx_name + ".wav", false)
 	if s == null:
 		return
+	# mesmo som não dispara duas vezes em menos de 60 ms (toques/botões repetidos)
+	var now: int = Time.get_ticks_msec()
+	if now - int(_last_play.get(sfx_name, -1000)) < 60:
+		return
+	_last_play[sfx_name] = now
+	var target: AudioStreamPlayer = null
 	for p: AudioStreamPlayer in _pool:
 		if not p.playing:
-			p.stream = s
-			p.volume_db = volume_db
-			p.pitch_scale = 1.0 + randf_range(-pitch_var, pitch_var)
-			p.play()
-			return
+			target = p
+			break
+	if target == null:
+		# pool cheio: toma a voz que está mais adiantada (nunca descarta o som novo)
+		var best: float = -1.0
+		for p2: AudioStreamPlayer in _pool:
+			var pos: float = p2.get_playback_position()
+			if pos > best:
+				best = pos
+				target = p2
+	if target == null:
+		return
+	target.stream = s
+	target.volume_db = volume_db
+	target.pitch_scale = 1.0 + randf_range(-pitch_var, pitch_var)
+	target.play()
 
 
 func music(track: String) -> void:

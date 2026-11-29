@@ -468,7 +468,7 @@ func _kickoff() -> void:
 		p.set("controls_enabled", not is_client or p == human)
 		p.set("stun_t", 0.0)
 	kick_team = _next_kick
-	_kick_wall = true
+	_kick_wall = Game.mode != "training"   # treino não tem barreira
 	_kick_t = 0.0
 	_ensure_wall()
 	state = State.PLAYING
