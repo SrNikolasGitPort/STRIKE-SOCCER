@@ -30,7 +30,7 @@ func _run() -> void:
 	N = root.get_node("Net")
 	print("[1] Dados")
 	var order: Array = G.char_order()
-	_check(order.size() == 30, "30 personagens carregados (%d)" % order.size())
+	_check(order.size() == 31, "31 personagens carregados (%d)" % order.size())
 	var bad: int = 0
 	for cid: Variant in order:
 		var c: Dictionary = G.character(String(cid))
