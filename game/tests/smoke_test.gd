@@ -97,6 +97,7 @@ func _run() -> void:
 	while not _player().controls_enabled and _guard < 900:
 		await _frames(10)
 		_guard += 10
+	_match.set("_kick_wall", false)   # saque justo não deve atrapalhar o teste de passe
 	await _frames(40)
 	p = _player().global_position
 	_ball().reset_to(Vector3(p.x + 0.8, 0.4, p.z))
