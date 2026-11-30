@@ -18,6 +18,9 @@ InputSetup="*res://scripts/core/input_setup.gd"
 Game="*res://scripts/core/game_state.gd"
 Sfx="*res://scripts/core/audio_manager.gd"
 Net="*res://scripts/online/net.gd"
+PerfGovernor="*res://scripts/core/perf_governor.gd"
+PerfGovernor="*res://scripts/core/perf_governor.gd"
+PerfGovernor="*res://scripts/core/perf_governor.gd"
 
 [display]
 
