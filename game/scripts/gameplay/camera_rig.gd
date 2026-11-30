@@ -17,6 +17,8 @@ var _cam: Camera3D
 var _focus: Vector3 = Vector3.ZERO
 var _shake: float = 0.0
 var _fov_kick: float = 0.0
+var _spd_fov: float = 0.0   # FOV extra com a velocidade do jogador (sensação de corrida)
+var _last_focus: Vector3 = Vector3.ZERO
 var _fov_tween: Tween
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 # Modo cinemático (cutscenes de Despertar / skills): órbita ao redor de um alvo.
@@ -233,5 +235,9 @@ func _apply(delta: float) -> void:
 	if _shake > 0.001:
 		pos += Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0)) * _shake
 		_shake = lerpf(_shake, 0.0, clampf(8.0 * delta, 0.0, 1.0))
-	_cam.fov = Config.f("camera.fov") + _fov_kick
+	var fv: Vector3 = (_focus - _last_focus) / maxf(delta, 0.001)
+	_last_focus = _focus
+	var spd: float = Vector2(fv.x, fv.z).length()
+	_spd_fov = lerpf(_spd_fov, clampf((spd - 6.0) * 0.55, 0.0, 3.6) if spd < 30.0 else 0.0, clampf(4.0 * delta, 0.0, 1.0))
+	_cam.fov = Config.f("camera.fov") + _fov_kick + _spd_fov
 	_cam.look_at_from_position(pos, _focus + f * 3.0 + Vector3(0.0, look_up() * 7.0, 0.0), Vector3.UP)

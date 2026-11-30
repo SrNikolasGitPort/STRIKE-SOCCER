@@ -358,7 +358,6 @@ def gen_ui() -> None:
     for off, col in (((7, 8), (0, 0, 0, 200)),):
         ld.text((lw // 2 + off[0], 82 + off[1]), "STRIKE SOCCER", font=f1, fill=col, anchor="mm", stroke_width=10, stroke_fill=col)
     ld.text((lw // 2, 82), "STRIKE SOCCER", font=f1, fill=(255, 255, 255, 255), anchor="mm", stroke_width=10, stroke_fill=(20, 30, 80, 255))
-    ld.text((lw // 2, 196), "WAWA", font=f2, fill=(255, 214, 80, 255), anchor="mm", stroke_width=8, stroke_fill=(120, 40, 0, 255))
     save(logo, "ui/logo.png")
 
     # Meio-tom (halftone) para as cenas de skill

@@ -763,6 +763,10 @@ func ball_in_range(extra: float = 0.0) -> bool:
 
 
 ## Zona de cabeceio: bola a ~1.1-3.0 m de altura e perto na horizontal.
+func is_human_dribbling() -> bool:
+	return slide_t > 0.0 or fall_t > 0.0
+
+
 func head_range() -> bool:
 	if ball == null:
 		return false
@@ -1348,6 +1352,13 @@ func _animate(delta: float) -> void:
 		_torso_mi.scale = Vector3(breathe, 1.0, breathe)
 		_head_n.position.y = 1.62 + 0.02 * absf(sin(_anim_time)) * amount
 		_head_n.rotation.x = lerpf(_head_n.rotation.x, -lean * 0.8, clampf(8.0 * delta, 0.0, 1.0))
+		# a cabeça acompanha a bola (olhar vivo): vira até ~45° quando ela está por perto
+		var head_yaw: float = 0.0
+		if ball != null and not is_human_dribbling():
+			var to_b: Vector3 = _model.global_transform.affine_inverse() * ball.global_position
+			if to_b.length() < 22.0:
+				head_yaw = clampf(atan2(-to_b.x, -to_b.z), -0.8, 0.8)
+		_head_n.rotation.y = lerpf(_head_n.rotation.y, head_yaw, clampf(6.0 * delta, 0.0, 1.0))
 	var tilt: float = 0.0
 	if slide_t > 0.0:
 		tilt = 1.15

@@ -99,12 +99,12 @@ jobs:
         run: |
           mkdir -p build/windows
           godot --headless --path game --export-release "Windows Desktop"
-          cd build/windows && zip -r ../StrikeSoccerWAWA-windows.zip . && cd ../..
+          cd build/windows && zip -r ../StrikeSoccer-windows.zip . && cd ../..
 
       - name: Exportar Android (APK debug)
         run: |
           mkdir -p build/android
-          godot --headless --path game --export-debug "Android" ../build/android/StrikeSoccerWAWA-debug.apk
+          godot --headless --path game --export-debug "Android" ../build/android/StrikeSoccer-debug.apk
 
       - name: Exportar Android (APK release assinado)
         if: ${{ inputs.release }}
@@ -121,14 +121,14 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/release.keystore"
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KEYSTORE_USER"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEYSTORE_PASS"
-          godot --headless --path game --export-release "Android" ../build/android/StrikeSoccerWAWA-release.apk
+          godot --headless --path game --export-release "Android" ../build/android/StrikeSoccer-release.apk
 
       - name: Enviar artefatos
         uses: actions/upload-artifact@v4
         with:
           name: strike-soccer-wawa-builds
           path: |
-            build/StrikeSoccerWAWA-windows.zip
+            build/StrikeSoccer-windows.zip
             build/android/*.apk
           if-no-files-found: error
 

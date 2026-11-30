@@ -1,11 +1,11 @@
-; Strike Soccer WAWA - Blue Lock 3D (fan game)
+; Strike Soccer - Blue Lock 3D (fan game)
 ; Engine: Godot 4.3 (renderer Mobile)
 
 config_version=5
 
 [application]
 
-config/name="Strike Soccer WAWA"
+config/name="Strike Soccer"
 config/description="Fan game 3D de futebol inspirado em Blue Lock. Sem fins lucrativos."
 run/main_scene="res://scenes/menu/Main.tscn"
 config/features=PackedStringArray("4.3", "Mobile")

@@ -5,6 +5,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## 1.0.0-beta (tag única)
 
 ### Ajustes pós-beta
+- Nome do jogo agora é só "Strike Soccer" (WAWA removido do logo, telões, menus e nomes dos arquivos do release).
+- Melhoria geral: FOV que abre com a velocidade, cabeça dos jogadores acompanha a bola.
 - Melhoria geral: gramado com listras mais marcadas, torcida que pula no gol, confete colorido, sombra blob sob a bola (altura legível mesmo em qualidade baixa) e poeira de grama ao correr.
 - Chute analógico: arraste o botão CHUTE (lado = direção até ±50°, cima = altura) com seta de mira; no PC, X/C e F/Z.
 - Chutes e passes bem mais rápidos (menos arrasto, carga mais curta).

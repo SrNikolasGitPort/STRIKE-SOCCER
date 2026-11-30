@@ -437,7 +437,7 @@ func _build_neon(out_x: float, out_z: float) -> void:
 		var panel: MeshInstance3D = _box(self, Vector3(sx2 * (out_x + 9.0), 6.5, 0.0), Vector3(0.4, 4.0, 14.0), _mat(Color(0.04, 0.07, 0.2), 0.5, 0.6))
 		panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var lab: Label3D = Label3D.new()
-		lab.text = "STRIKE SOCCER\nWAWA"
+		lab.text = "STRIKE SOCCER\nFAN GAME"
 		lab.font_size = 160
 		lab.pixel_size = 0.012
 		lab.modulate = Color(0.55, 0.85, 1.0)

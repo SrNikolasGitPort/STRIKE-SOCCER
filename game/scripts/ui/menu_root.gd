@@ -275,7 +275,7 @@ func _build_settings() -> Control:
 
 	v.add_child(Kit.label(Game.t("Controles (PC): WASD mover • botão direito do mouse/setas girar câmera • roda zoom • corrida automática (usa stamina) • Espaço chute (segure; X/C mira lado, F/Z altura = chute analógico) • bola alta: segure Chute/Passe para cabecear • E passe • F passe alto • Q drible • C desarme • 1-3 skills • G despertar (barra de Fluxo cheia) • 4-6 skills de Despertar • T enche o Fluxo (treino) • Esc pausa", "Controls (PC): WASD move • right mouse/arrows rotate camera • wheel zoom • auto-run (uses stamina) • Space shoot (hold; X/C aim sideways, F/Z height = analog shot) • high ball: hold Shoot/Pass to head it • E pass • F lob • Q dribble • C tackle • 1-3 skills • G awaken (Flow bar full) • 4-6 Awakening skills • T fill Flow (training) • Esc pause"), 16, Color(0.8, 0.9, 1.0)))
 	v.add_child(Kit.button(Game.t("Apagar progresso", "Reset progress"), _on_reset, Vector2(260, 44), 18))
-	var cred: Label = Kit.label("Strike Soccer WAWA v%s — fan game não oficial de Blue Lock (obra de Muneyuki Kaneshiro e Kota Nomura). Sem fins lucrativos. Fonte Inter (OFL). Veja CREDITS.md." % Config.VERSION, 14, Color(0.7, 0.8, 1.0))
+	var cred: Label = Kit.label("Strike Soccer v%s — fan game não oficial de Blue Lock (obra de Muneyuki Kaneshiro e Kota Nomura). Sem fins lucrativos. Fonte Inter (OFL). Veja CREDITS.md." % Config.VERSION, 14, Color(0.7, 0.8, 1.0))
 	cred.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cred.custom_minimum_size = Vector2(500, 0)
 	v.add_child(cred)

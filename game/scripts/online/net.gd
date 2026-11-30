@@ -128,7 +128,7 @@ func _upnp_work(port: int) -> void:
 	var upnp: UPNP = UPNP.new()
 	var ext: String = ""
 	if upnp.discover(2000, 2, "InternetGatewayDevice") == UPNP.UPNP_RESULT_SUCCESS and upnp.get_gateway() != null and upnp.get_gateway().is_valid_gateway():
-		upnp.add_port_mapping(port, port, "Strike Soccer WAWA", "UDP", 7200)
+		upnp.add_port_mapping(port, port, "Strike Soccer", "UDP", 7200)
 		ext = upnp.query_external_address()
 	call_deferred("_on_upnp_done", ext)
 

@@ -1,4 +1,4 @@
-# Strike Soccer WAWA
+# Strike Soccer
 
 Fan game 3D de futebol inspirado em **Blue Lock** (mangá e anime), com a jogabilidade rápida de **Rematch**. Sem fins lucrativos. Todos os modelos, texturas e sons são originais, procedurais ou CC0 (veja `CREDITS.md`).
 
