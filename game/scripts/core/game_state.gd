@@ -46,7 +46,10 @@ var settings: Dictionary = {
 
 # Perfil e personalização (Multiplayer): bio, título, avatar, cores do uniforme/aura/cabelo.
 var profile: Dictionary = {"bio": "", "title": "rookie", "avatar": "", "banner": 0}
-var custom: Dictionary = {"kit": "", "shorts": "", "hair": "", "aura": ""}
+var custom: Dictionary = {"kit": "", "shorts": "", "hair": "", "aura": "", "skin": "", "boots": "", "hair_style": ""}
+const CUSTOM_COLOR_KEYS: Array = ["kit", "shorts", "hair", "aura", "skin", "boots"]
+const HAIR_STYLES: Array = ["short", "spiky", "wild", "bob", "long", "ponytail", "pompadour", "bald"]
+var account: Dictionary = {}   # {user, name, token} quando logado na conta Strike Soccer
 var career: Dictionary = {"matches": 0, "wins": 0, "draws": 0, "losses": 0, "goals": 0, "assists": 0, "steals": 0,
 	"skills": 0, "awakens": 0, "seconds": 0, "chars": {}}
 var history: Array = []   # últimas 30 partidas
@@ -303,22 +306,93 @@ func favorite_char() -> String:
 	return best
 
 
-## Aplica a personalização do jogador (cores) a uma ficha de personagem (cópia).
+## Aplica a personalização do jogador local a uma ficha de personagem (cópia).
 func apply_custom(character: Dictionary) -> Dictionary:
+	return apply_custom_dict(character, custom)
+
+
+## Aplica um conjunto de personalização (do próprio jogador ou recebido pela rede) a uma ficha.
+## Valores inválidos são ignorados (o que vem da rede não é confiável).
+func apply_custom_dict(character: Dictionary, cu: Dictionary) -> Dictionary:
 	var c: Dictionary = character.duplicate(true)
 	var v: Dictionary = c.get("visual", {})
 	var kit: Dictionary = v.get("kit", {})
-	if String(custom.get("kit", "")) != "":
-		kit["main"] = String(custom["kit"])
-	if String(custom.get("shorts", "")) != "":
-		kit["shorts"] = String(custom["shorts"])
-	if String(custom.get("hair", "")) != "":
-		v["hair_color"] = String(custom["hair"])
-	if String(custom.get("aura", "")) != "":
-		v["aura"] = String(custom["aura"])
+	var clean: Dictionary = sanitize_custom(cu)
+	if clean.has("kit"):
+		kit["main"] = clean["kit"]
+	if clean.has("shorts"):
+		kit["shorts"] = clean["shorts"]
+	if clean.has("hair"):
+		v["hair_color"] = clean["hair"]
+	if clean.has("aura"):
+		v["aura"] = clean["aura"]
+	if clean.has("skin"):
+		v["skin"] = clean["skin"]
+	if clean.has("boots"):
+		v["boots"] = clean["boots"]
+	if clean.has("hair_style"):
+		v["hair"] = clean["hair_style"]
 	v["kit"] = kit
 	c["visual"] = v
 	return c
+
+
+## Mantém só chaves conhecidas com cor "#RRGGBB" ou estilo de cabelo válido.
+func sanitize_custom(cu: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not (cu is Dictionary):
+		return out
+	var d: Dictionary = cu
+	for k: String in CUSTOM_COLOR_KEYS:
+		var val: String = String(d.get(k, ""))
+		if _is_hex_color(val):
+			out[k] = val
+	var hs: String = String(d.get("hair_style", ""))
+	if HAIR_STYLES.has(hs):
+		out["hair_style"] = hs
+	return out
+
+
+func _is_hex_color(val: String) -> bool:
+	if val.length() != 7 or not val.begins_with("#"):
+		return false
+	for i: int in range(1, 7):
+		if not "0123456789abcdefABCDEF".contains(val[i]):
+			return false
+	return true
+
+
+## Pacote enviado à conta na nuvem (o servidor só aceita estas chaves).
+func cloud_dict() -> Dictionary:
+	return {"coins": coins, "xp": xp, "unlocked": unlocked, "qp": quest_progress, "qd": quest_done,
+		"career": career, "custom": custom, "profile": profile, "history": history, "friends": friends, "selected": selected_char}
+
+
+## Aplica o progresso vindo da nuvem (login). Só sobrescreve o que o servidor trouxe.
+func import_cloud(d: Dictionary) -> void:
+	if d.has("coins"):
+		coins = int(d["coins"])
+	if d.has("xp"):
+		xp = int(d["xp"])
+	if d.get("unlocked") is Dictionary:
+		unlocked = d["unlocked"]
+		for cid: String in STARTERS:
+			unlocked[cid] = true
+	if d.get("qp") is Dictionary:
+		quest_progress = d["qp"]
+	if d.get("qd") is Dictionary:
+		quest_done = d["qd"]
+	if d.get("friends") is Array:
+		friends = d["friends"]
+	if d.get("history") is Array:
+		history = d["history"]
+	for pair: Array in [["career", career], ["profile", profile], ["custom", custom]]:
+		if d.get(String(pair[0])) is Dictionary:
+			for k: Variant in (d[String(pair[0])] as Dictionary):
+				(pair[1] as Dictionary)[k] = (d[String(pair[0])] as Dictionary)[k]
+	var sel: String = String(d.get("selected", ""))
+	if sel != "" and not character(sel).is_empty() and not is_admin_char(sel):
+		selected_char = sel
 
 
 func level() -> int:
@@ -343,7 +417,12 @@ func save_game() -> void:
 	cf.set_value("p", "career", career)
 	cf.set_value("p", "history", history)
 	cf.set_value("s", "settings", settings)
+	cf.set_value("p", "account", account)
 	cf.save(SAVE_PATH)
+	if not account.is_empty():
+		var acc: Node = get_node_or_null("/root/Account")
+		if acc != null:
+			acc.call("queue_sync")
 
 
 func load_game() -> void:
@@ -359,6 +438,8 @@ func load_game() -> void:
 	friends = cf.get_value("p", "friends", [])
 	selected_char = String(cf.get_value("p", "selected", "isagi"))
 	google_user = cf.get_value("p", "google", {})
+	var acct: Variant = cf.get_value("p", "account", {})
+	account = acct if acct is Dictionary else {}
 	admin_unlocked = String(cf.get_value("p", "adm", "")) == _admin_token()
 	if is_admin_char(selected_char) and not admin_unlocked:
 		selected_char = "isagi"

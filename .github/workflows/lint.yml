@@ -20,6 +20,9 @@ jobs:
       - name: Validar dados (raridades, personagens, Config, caminhos res://)
         run: python3 -I tools/validate_data.py
 
+      - name: Testar servidor de contas e salas
+        run: python3 -I server/test_server.py
+
       - name: Instalar gdtoolkit
         run: pip install "gdtoolkit==4.*"
 

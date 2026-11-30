@@ -15,6 +15,11 @@ var _wander: Vector3 = Vector3.ZERO
 var _act_t: float = 0.0
 var _dive_cd: float = 0.0
 var _hold_t: float = 0.0
+var _pred: Dictionary = {}
+var _pred_t: float = 0.0
+var _pred_age: float = 0.0
+var _aim_err: float = INF
+var _react_left: float = 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -209,19 +214,36 @@ func _keeper(delta: float) -> void:
 			_release()
 		return
 
+	# --- leitura do chute: simula a trajetória (gravidade, arrasto, efeito) ~12x por segundo
+	_pred_t -= delta
+	if _pred_t <= 0.0:
+		_pred_t = 0.08
+		_pred_age = 0.0
+		_pred = {}
+		if bv.x * inward < -3.0 and not _ball_is_ours(ball, team):
+			_pred = _sim_goal_plane(bpos, bv, ball.angular_velocity.y, gl_x, half_w)
+		if _pred.is_empty():
+			_aim_err = INF
+		elif _aim_err == INF:
+			# erro de leitura sorteado uma vez por chute: chute forte é mais difícil de ler
+			var spd_shot: float = bv.length()
+			_aim_err = randf_range(-1.0, 1.0) * (0.3 + 0.022 * spd_shot) * (1.25 - difficulty * 0.5)
+			_react_left = Config.f("keeper.reaction_s") + (1.0 - difficulty) * 0.2
+	if not _pred.is_empty():
+		_pred_age += delta
+		_react_left = maxf(_react_left - delta, 0.0)
+
 	var thr: bool = false
 	var target: Vector3 = Vector3.ZERO
 	var t_hit: float = 9.0
 	var y_hit: float = 0.0
-	if bv.x * inward < -3.0 and not _ball_is_ours(ball, team):
-		var tt: float = (gl_x - bpos.x) / bv.x
-		if tt > 0.0 and tt < 1.8:
-			var zc: float = bpos.z + bv.z * tt
-			y_hit = bpos.y + bv.y * tt - 4.9 * tt * tt
-			if absf(zc) < half_w + 1.2 and y_hit < Config.f("field.goal_height") + 0.6:
-				thr = true
-				t_hit = tt
-				target = Vector3(gl_x, 0.0, clampf(zc, -half_w + 0.4, half_w - 0.4))
+	if not _pred.is_empty() and _react_left <= 0.0:
+		var t_left: float = maxf(float(_pred["t"]) - _pred_age, 0.0)
+		thr = true
+		t_hit = t_left
+		y_hit = float(_pred["y"])
+		var zc: float = float(_pred["z"]) + _aim_err
+		target = Vector3(gl_x, 0.0, clampf(zc, -half_w + 0.4, half_w - 0.4))
 	if not thr:
 		var dist_goal: float = absf(bpos.x - own.x)
 		var slow: bool = bv.length() < 6.5
@@ -230,10 +252,16 @@ func _keeper(delta: float) -> void:
 			if int(n.get("team")) != team and (n as Node3D).global_position.distance_to(bpos) < 3.0:
 				near_opp = true
 		if dist_goal < Config.f("keeper.max_out") + 3.0 and slow and (not near_opp or dist_goal < 4.0) and not _ball_is_ours(ball, team):
-			target = Vector3(bpos.x, 0.0, bpos.z)
+			target = Vector3(bpos.x, 0.0, bpos.z)   # bola solta na área: sai para pegar
 		else:
-			var step: float = clampf(dist_goal * 0.1, 0.0, 2.5)
-			target = Vector3(gl_x + inward * step, 0.0, clampf(bpos.z * 0.4, -half_w + 0.8, half_w - 0.8))
+			# fecha o ângulo: fica no arco entre o centro do gol e a bola; avança quando a bola
+			# se aproxima (1x1), recua quando está longe
+			var gc: Vector3 = Vector3(gl_x, 0.0, 0.0)
+			var to_b: Vector3 = Vector3(bpos.x - gc.x, 0.0, bpos.z - gc.z)
+			var dgb: float = to_b.length()
+			var out: float = clampf(dgb * 0.13, 0.0, 3.4) if not _ball_is_ours(ball, team) else 0.5
+			var dir_b: Vector3 = to_b / dgb if dgb > 0.1 else Vector3(inward, 0.0, 0.0)
+			target = Vector3(gc.x + dir_b.x * out, 0.0, clampf(gc.z + dir_b.z * out * 1.4, -half_w + 0.6, half_w - 0.6))
 	target = _clamp_box(target, own, inward)
 	var d: Vector3 = target - pp
 	d.y = 0.0
@@ -262,7 +290,8 @@ func _keeper(delta: float) -> void:
 	var flat: float = Vector2(to_ball.x, to_ball.z).length()
 	if flat < Config.f("keeper.reach") and bpos.y < 2.6 and not _ball_is_ours(ball, team) and float(p.get("stun_t")) <= 0.0:
 		var sp: float = bv.length()
-		if sp < Config.f("keeper.catch_speed") and randf() < 0.82:
+		var p_catch: float = clampf(0.93 - sp * 0.02, 0.3, 0.9)   # bola mais rápida = mais difícil segurar
+		if sp < Config.f("keeper.catch_speed") and randf() < p_catch:
 			_hold_t = Config.f("keeper.hold_s")
 			var fx: Node = arena.get("fx")
 			if fx != null:
@@ -270,10 +299,42 @@ func _keeper(delta: float) -> void:
 			Sfx.play("impact_1", -6.0)
 			p.set("facing", Vector3(inward, 0.0, 0.0))
 		elif sp >= 3.0:
-			var side_dir: Vector3 = Vector3(0.0, 0.0, signf(to_ball.z + 0.001))
+			# espalma para o lado de fora (longe do centro do gol)
+			var side_dir: Vector3 = Vector3(0.0, 0.0, signf(bpos.z) if absf(bpos.z) > 0.3 else signf(to_ball.z + 0.001))
 			ball.linear_velocity = Vector3(inward * sp * 0.35, 3.0, 0.0) + side_dir * 6.0
 			ball.set_meta("last_team", team)
 			Sfx.play("impact_1", -3.0)
+
+
+## Onde (tempo, z, altura) a bola cruza o plano do gol com gravidade, arrasto e efeito (Magnus).
+func _sim_goal_plane(pos: Vector3, vel: Vector3, spin_y: float, plane_x: float, half_w: float) -> Dictionary:
+	var g: float = float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+	var damp: float = Config.f("ball.linear_damp") + Config.f("ball.air_drag")
+	var k: float = Config.f("ball.magnus_k") / Config.f("ball.mass")
+	var r: float = Config.f("ball.radius")
+	var step: float = 0.05
+	var t: float = 0.0
+	var q: Vector3 = pos
+	var v: Vector3 = vel
+	var spin: float = spin_y
+	while t < 2.2:
+		var a: Vector3 = Vector3(0.0, -g, 0.0)
+		if absf(spin) > 0.5 and v.length() > 1.0:
+			a += Vector3(0.0, spin, 0.0).cross(v) * k
+		v += a * step
+		v *= maxf(1.0 - damp * step, 0.0)
+		spin *= maxf(1.0 - Config.f("ball.angular_damp") * step, 0.0)
+		var prev_x: float = q.x
+		q += v * step
+		if q.y <= r and v.y < 0.0:
+			q.y = r
+			v.y = -v.y * Config.f("ball.bounce")
+		t += step
+		if (prev_x - plane_x) * (q.x - plane_x) <= 0.0:
+			if absf(q.z) < half_w + 1.2 and q.y < Config.f("field.goal_height") + 0.6:
+				return {"t": t, "z": q.z, "y": q.y}
+			return {}
+	return {}
 
 
 func _clamp_box(v: Vector3, own: Vector3, inward: float) -> Vector3:

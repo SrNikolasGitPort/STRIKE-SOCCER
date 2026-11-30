@@ -6,6 +6,8 @@ signal back
 
 const Kit = preload("res://scripts/ui/ui_kit.gd")
 const PALETTE: Array = ["", "#2F80ED", "#EB5757", "#27AE60", "#F2C94C", "#9B51E0", "#F2994A", "#FFFFFF", "#111111", "#FF6FB5", "#2AE0C9", "#8B5A2B"]
+const SKIN_TONES: Array = ["", "#FDE0C8", "#F1C9A5", "#E0AC82", "#C68642", "#8D5524", "#5C3A21", "#FFD6E8", "#BFE3FF"]
+const BOOT_COLORS: Array = ["", "#121217", "#FFFFFF", "#E63946", "#2F80ED", "#F2C94C", "#27AE60", "#FF6FB5", "#9B51E0"]
 const BANNERS: Array = [Color(0.1, 0.25, 0.6), Color(0.5, 0.1, 0.15), Color(0.1, 0.4, 0.2), Color(0.4, 0.25, 0.6), Color(0.55, 0.4, 0.05)]
 
 var _body: VBoxContainer
@@ -214,13 +216,13 @@ func _build_history() -> void:
 		v.add_child(l)
 
 
-func _color_row(v: VBoxContainer, title: String, key: String) -> void:
+func _color_row(v: VBoxContainer, title: String, key: String, palette: Array = PALETTE) -> void:
 	v.add_child(Kit.label(title, 20, Kit.GOLD))
 	var fl: HFlowContainer = HFlowContainer.new()
 	fl.add_theme_constant_override("h_separation", 8)
 	fl.add_theme_constant_override("v_separation", 8)
 	v.add_child(fl)
-	for hex: Variant in PALETTE:
+	for hex: Variant in palette:
 		var h: String = String(hex)
 		var b: Button = Button.new()
 		b.custom_minimum_size = Vector2(46, 46)
@@ -242,13 +244,24 @@ func _set_custom(key: String, hex: String) -> void:
 
 func _build_custom() -> void:
 	var v: VBoxContainer = _card()
-	var n: Label = Kit.label(Game.t("As cores valem para o seu personagem nas partidas (∅ = original). Em salas online os outros jogadores veem o visual padrão.", "Colors apply to your character in matches (∅ = original). In online rooms others see the default look."), 17, Color(0.8, 0.9, 1.0))
+	var n: Label = Kit.label(Game.t("O visual vale para o seu personagem nas partidas (∅ = original) e é visto pelos outros jogadores nas salas online.", "Your look applies in matches (∅ = original) and other players see it in online rooms."), 17, Color(0.8, 0.9, 1.0))
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(n)
 	_color_row(v, Game.t("Uniforme (camisa)", "Kit (shirt)"), "kit")
 	_color_row(v, Game.t("Shorts", "Shorts"), "shorts")
 	_color_row(v, Game.t("Cabelo", "Hair"), "hair")
 	_color_row(v, Game.t("Aura", "Aura"), "aura")
+	_color_row(v, Game.t("Tom de pele", "Skin tone"), "skin", SKIN_TONES)
+	_color_row(v, Game.t("Chuteiras", "Boots"), "boots", BOOT_COLORS)
+	v.add_child(Kit.label(Game.t("Estilo de cabelo", "Hair style"), 20, Kit.GOLD))
+	var hs: HFlowContainer = HFlowContainer.new()
+	hs.add_theme_constant_override("h_separation", 8)
+	v.add_child(hs)
+	for st: Variant in [""] + Game.HAIR_STYLES:
+		var sid: String = String(st)
+		var sb: Button = Kit.button("∅" if sid == "" else sid, _set_custom.bind("hair_style", sid), Vector2(110, 40), 15)
+		sb.disabled = String(Game.custom.get("hair_style", "")) == sid
+		hs.add_child(sb)
 	var prev: TextureRect = TextureRect.new()
 	prev.texture = Kit.portrait(Game.selected_char)
 	prev.custom_minimum_size = Vector2(160, 200)
@@ -259,6 +272,6 @@ func _build_custom() -> void:
 
 
 func _reset_custom() -> void:
-	for k: String in ["kit", "shorts", "hair", "aura"]:
+	for k: String in ["kit", "shorts", "hair", "aura", "skin", "boots", "hair_style"]:
 		Game.custom[k] = ""
 	_refresh()

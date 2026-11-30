@@ -1,0 +1,24 @@
+# Exemplo para Fly.io (tem HTTPS e volume persistente):
+#   fly launch --no-deploy --copy-config   (dentro da pasta server/)
+#   fly volumes create strike_data --size 1
+#   fly deploy
+app = "strike-soccer-server"
+primary_region = "gru"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  DATA_DIR = "/data"
+
+[mounts]
+  source = "strike_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0

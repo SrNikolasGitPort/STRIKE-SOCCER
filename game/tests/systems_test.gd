@@ -300,6 +300,42 @@ func _run() -> void:
 	_check(not bool(gs.call("try_admin_password", "senha-errada")), "senha errada não destrava")
 	_check(not bool(gs.call("is_unlocked", "nikolas")), "continua trancado após senha errada")
 
+	print("[7f] Personalização online, chute normal, modelo fundido, goleiro")
+	var cz: Dictionary = gs.call("sanitize_custom", {"kit": "#FF0000", "skin": "vermelho", "hair_style": "spiky", "boots": "#12345G", "x": "#000000"})
+	_check(String(cz.get("kit", "")) == "#FF0000" and cz.has("hair_style"), "personalização válida passa pelo filtro")
+	_check(not cz.has("skin") and not cz.has("boots") and not cz.has("x"), "cor inválida e chave desconhecida são descartadas")
+	var isagi_d: Dictionary = gs.call("character", "isagi")
+	var styled: Dictionary = gs.call("apply_custom_dict", isagi_d, {"kit": "#00FF00", "skin": "#8D5524", "hair_style": "bald", "boots": "#FFFFFF"})
+	var sv: Dictionary = styled["visual"]
+	_check(String((sv["kit"] as Dictionary)["main"]) == "#00FF00" and String(sv["skin"]) == "#8D5524" and String(sv["hair"]) == "bald" and String(sv["boots"]) == "#FFFFFF", "visual de outro jogador aplicado (kit, pele, cabelo, chuteira)")
+	_check(String(((isagi_d["visual"] as Dictionary)["kit"] as Dictionary)["main"]) != "#00FF00", "ficha original não é alterada")
+	var meshes: int = 0
+	var stack: Array = [h]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		if nd is MeshInstance3D:
+			meshes += 1
+		stack.append_array(nd.get_children())
+	_check(meshes <= 22, "modelo do jogador fundido em poucas malhas (%d)" % meshes)
+	h.call("set_nameplate", "Teste · Novato")
+	_check(String(h.get("display_name")) == "Teste · Novato", "nome sobre a cabeça atualizável")
+	var pw_nerf: float = float(h.call("shot_power", 1.0))
+	_check(pw_nerf < float(root.get_node("Config").call("f", "kick.max_power")) * float(h.call("power_total")) * 0.9, "chute normal nerfado (%.1f m/s com carga total)" % pw_nerf)
+	var gk_bot: Node = null
+	for kp2: Node in m.get("players"):
+		if str(kp2.get("role")) == "keeper" and int(kp2.get("team")) == 0:
+			for ch: Node in kp2.get_children():
+				if ch.has_method("_sim_goal_plane"):
+					gk_bot = ch
+	_check(gk_bot != null, "goleiro tem IA com leitura de trajetória")
+	if gk_bot != null:
+		var hit: Dictionary = gk_bot.call("_sim_goal_plane", Vector3(-20.0, 0.4, 0.0), Vector3(-30.0, 2.0, 1.5), 0.0, -38.4, 4.0)
+		_check(not hit.is_empty() and absf(float(hit["z"]) - 1.5 * float(hit["t"])) < 1.2, "goleiro prevê onde o chute cruza o gol")
+		var miss: Dictionary = gk_bot.call("_sim_goal_plane", Vector3(-20.0, 0.4, 0.0), Vector3(-30.0, 2.0, 30.0), 0.0, -38.4, 4.0)
+		_check(miss.is_empty(), "chute para fora não aciona defesa")
+	var acct: Node = root.get_node("Account")
+	_check(not bool(acct.call("logged_in")), "começa como convidado")
+
 	print("[8] Fim")
 	Engine.time_scale = 1.0
 	m.set("time_left", 0.05)

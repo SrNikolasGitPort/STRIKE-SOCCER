@@ -102,6 +102,7 @@ var _fore_l: Node3D
 var _fore_r: Node3D
 var _torso_mi: Node3D
 var _head_n: Node3D
+var _label: Label3D
 var _idle_t: float = 0.0
 var _dust_t: float = 0.0
 var _leg_l: Node3D
@@ -152,6 +153,13 @@ func setup(character: Dictionary, team_index: int, human: bool = false) -> void:
 ## Passivas da Classe Admin (Nikolas): o melhor personagem do jogo.
 func _is_admin() -> bool:
 	return char_id == "nikolas"
+
+
+## Atualiza o nome sobre a cabeça (jogadores online: apelido + título).
+func set_nameplate(text: String) -> void:
+	display_name = text
+	if _label != null:
+		_label.text = ("▼ " if is_human else "") + text
 
 
 func stamina_ratio() -> float:
@@ -529,7 +537,7 @@ func _build_model(visual: Dictionary) -> void:
 
 	_leg_l = _pivot(_model, Vector3(-0.16, 0.8, 0.0))
 	_leg_r = _pivot(_model, Vector3(0.16, 0.8, 0.0))
-	var boot_c: Color = Color(0.07, 0.07, 0.09)
+	var boot_c: Color = Color(String(visual.get("boots", "#121217")))
 	for leg: Node3D in [_leg_l, _leg_r]:
 		_part(leg, _box(0.27, 0.2, 0.3), shorts, Vector3(0.0, -0.08, 0.0))   # perna do shorts
 		_part(leg, _box(0.24, 0.26, 0.26), skin, Vector3(0.0, -0.26, 0.0))   # coxa
@@ -588,6 +596,7 @@ func _build_model(visual: Dictionary) -> void:
 	label.modulate = Color.WHITE if is_human else team_col.lerp(Color.WHITE, 0.4)
 	label.position = Vector3(0.0, 2.55, 0.0)
 	add_child(label)
+	_label = label
 
 
 # -------------------------------------------------------------- entrada

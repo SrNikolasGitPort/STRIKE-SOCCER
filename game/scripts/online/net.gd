@@ -54,7 +54,11 @@ func _ready() -> void:
 
 # ------------------------------------------------------------ códigos
 func friend_code() -> String:
-	var seed_str: String = String(Game.google_user.get("sub", "")) if not Game.google_user.is_empty() else OS.get_unique_id() + Game.player_name
+	var seed_str: String = OS.get_unique_id() + Game.player_name
+	if not Game.account.is_empty():
+		seed_str = "acct:" + String(Game.account.get("user", ""))
+	elif not Game.google_user.is_empty():
+		seed_str = String(Game.google_user.get("sub", ""))
 	var h: String = seed_str.sha256_text()
 	var out: String = ""
 	for i: int in range(8):
@@ -115,7 +119,8 @@ func host_room(room_name: String, is_public: bool, size: int, port: int = DEFAUL
 	role = "host"
 	var ip: String = _local_ip()
 	room = {"name": room_name.substr(0, 24), "public": is_public, "size": size, "port": port, "ip": ip, "code": encode_room(ip, port)}
-	members = {1: {"name": _my_name(), "char": Game.selected_char, "team": 0, "fcode": friend_code()}}
+	members = {1: {"name": _my_name(), "char": Game.selected_char, "team": 0, "fcode": friend_code(),
+		"custom": Game.sanitize_custom(Game.custom), "title": String(Game.profile.get("title", "rookie"))}}
 	lobby_changed.emit()
 	status.emit(Game.t("Sala criada. Tentando abrir a porta (UPnP)...", "Room created. Trying to open port (UPnP)..."))
 	_thread = Thread.new()
@@ -151,7 +156,9 @@ func _on_upnp_done(ext_ip: String) -> void:
 
 func _my_name() -> String:
 	var n: String = Game.player_name.strip_edges()
-	if not Game.google_user.is_empty():
+	if Account.logged_in():
+		n = Account.account_name()
+	elif not Game.google_user.is_empty():
 		n = String(Game.google_user.get("name", n))
 	return n.substr(0, MAX_NAME) if n != "" else "Jogador"
 
@@ -202,7 +209,7 @@ func stop() -> void:
 
 func _on_connected() -> void:
 	_connect_timeout = 0.0
-	rpc_id(1, "rpc_hello", _my_name(), Game.selected_char, friend_code())
+	rpc_id(1, "rpc_hello", _my_name(), Game.selected_char, friend_code(), Game.sanitize_custom(Game.custom), String(Game.profile.get("title", "rookie")))
 
 
 func _on_conn_failed() -> void:
@@ -237,8 +244,16 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 # ----------------------------------------------------------------- lobby
+## Título do perfil só vale se existir na lista (o texto vem da rede).
+func _safe_title(t: String) -> String:
+	for tt: Dictionary in Game.TITLES:
+		if String(tt["id"]) == t:
+			return t
+	return "rookie"
+
+
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_hello(pname: String, char_id: String, fcode: String) -> void:
+func rpc_hello(pname: String, char_id: String, fcode: String, custom: Dictionary = {}, title: String = "") -> void:
 	if role != "host" or m != null:
 		return
 	var id: int = multiplayer.get_remote_sender_id()
@@ -251,7 +266,8 @@ func rpc_hello(pname: String, char_id: String, fcode: String) -> void:
 	var counts: Array[int] = [0, 0]
 	for k: Variant in members:
 		counts[int((members[k] as Dictionary)["team"])] += 1
-	members[id] = {"name": pname.strip_edges().substr(0, MAX_NAME), "char": char_id, "team": 0 if counts[0] <= counts[1] else 1, "fcode": fcode.substr(0, 9)}
+	members[id] = {"name": pname.strip_edges().substr(0, MAX_NAME), "char": char_id, "team": 0 if counts[0] <= counts[1] else 1, "fcode": fcode.substr(0, 9),
+		"custom": Game.sanitize_custom(custom), "title": _safe_title(title)}
 	_push_lobby()
 
 
@@ -335,7 +351,8 @@ func start_game() -> void:
 		for k: Variant in members:
 			var md: Dictionary = members[k]
 			if int(md["team"]) == team and idx < size:
-				built.append({"peer": int(k), "char": String(md["char"]), "team": team, "idx": idx, "name": String(md["name"])})
+				built.append({"peer": int(k), "char": String(md["char"]), "team": team, "idx": idx, "name": String(md["name"]),
+					"custom": md.get("custom", {}), "title": String(md.get("title", "rookie"))})
 				used.append(String(md["char"]))
 				idx += 1
 		while idx < size:
@@ -382,13 +399,18 @@ func start_match(match_node: Node) -> void:
 				kind = "bot"
 			else:
 				kind = "remote"
-		var p: Node = m.call("spawn_player", String(e["char"]), int(e["team"]), int(e["idx"]), kind)
+		var cdata: Dictionary = Game.character(String(e["char"]))
+		if int(e["peer"]) != 0:
+			cdata = Game.apply_custom_dict(cdata, e.get("custom", {}) as Dictionary)   # visual de cada jogador, visível a todos
+		var p: Node = m.call("spawn_player", String(e["char"]), int(e["team"]), int(e["idx"]), kind, cdata)
+		if int(e["peer"]) != 0:
+			var tt: String = Game.title_name(String(e.get("title", "rookie")))
+			p.call("set_nameplate", "%s · %s" % [String(e["name"]), tt])
 		if role == "client" and int(e["peer"]) == my_id:
 			p.set("is_human", true)
+			p.call("set_nameplate", String(p.get("display_name")))
 			p.set("cam_side", 1.0 if int(e["team"]) == 0 else -1.0)
 			m.set("human", p)
-		if kind == "puppet":
-			p.set("display_name", String(e["name"]) if int(e["peer"]) != 0 else p.get("display_name"))
 	if role == "client":
 		(m.get("ball") as RigidBody3D).freeze = true
 		(m.get("ball") as RigidBody3D).freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
@@ -611,8 +633,12 @@ func _process(delta: float) -> void:
 		for k: Variant in found_rooms.keys():
 			if now - int((found_rooms[k] as Dictionary)["seen"]) > 5000:
 				found_rooms.erase(k)
-	if _master_t > 0.0:
-		_master_t -= delta
+	# batida de coração da sala pública (o servidor expira salas sem sinal em 90 s)
+	_master_t -= delta
+	if _master_t <= 0.0:
+		_master_t = 30.0
+		if role == "host" and m == null and not room.is_empty():
+			_master_register()
 
 
 func _friend_list() -> Array:
@@ -631,36 +657,43 @@ func _http_node() -> HTTPRequest:
 	return _http
 
 
+## Endereço do servidor (config do jogador > online.json).
+func server_url() -> String:
+	var u: String = String(Game.settings.get("server_url", "")).strip_edges()
+	return (u if u != "" else master_url).rstrip("/")
+
+
 func _master_register() -> void:
-	if master_url == "" or not bool(room.get("public", false)):
+	# só lista salas alcançáveis pela internet (porta aberta via UPnP); sala só-LAN não vai pra lista
+	if server_url() == "" or not bool(room.get("public", false)) or not room.has("ext_ip"):
 		return
 	var body: String = JSON.stringify({"name": room["name"], "code": room["code"], "size": room["size"], "players": members.size(), "host": members[1]["name"], "friends": _friend_list()})
 	var h: HTTPRequest = HTTPRequest.new()
 	h.timeout = 6.0
 	add_child(h)
 	h.request_completed.connect(func(_r: int, _c: int, _hd: PackedStringArray, _b: PackedByteArray) -> void: h.queue_free())
-	h.request(master_url.rstrip("/") + "/rooms", ["Content-Type: application/json"], HTTPClient.METHOD_POST, body)
+	h.request(server_url() + "/rooms", ["Content-Type: application/json"], HTTPClient.METHOD_POST, body)
 
 
 func _master_unregister() -> void:
-	if master_url == "" or room.is_empty():
+	if server_url() == "" or room.is_empty():
 		return
 	var h: HTTPRequest = HTTPRequest.new()
 	h.timeout = 6.0
 	add_child(h)
 	h.request_completed.connect(func(_r: int, _c: int, _hd: PackedStringArray, _b: PackedByteArray) -> void: h.queue_free())
-	h.request(master_url.rstrip("/") + "/rooms/" + String(room["code"]), [], HTTPClient.METHOD_DELETE)
+	h.request(server_url() + "/rooms/" + String(room["code"]), [], HTTPClient.METHOD_DELETE)
 
 
 func fetch_public_rooms() -> void:
-	if master_url == "":
+	if server_url() == "":
 		return
 	var h: HTTPRequest = _http_node()
 	if h.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		return
 	if not h.request_completed.is_connected(_on_rooms_fetched):
 		h.request_completed.connect(_on_rooms_fetched)
-	h.request(master_url.rstrip("/") + "/rooms")
+	h.request(server_url() + "/rooms")
 
 
 func _on_rooms_fetched(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:

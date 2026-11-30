@@ -19,6 +19,9 @@ var _public_check: CheckButton
 var _size: int = 2
 var _rooms_box: VBoxContainer
 var _login_label: Label
+var _acc_user: LineEdit
+var _acc_pass: LineEdit
+var _url_edit: LineEdit
 var _code_label: Label
 
 
@@ -29,6 +32,7 @@ func _ready() -> void:
 	Net.status.connect(_say)
 	Net.join_failed.connect(_on_join_failed)
 	Net.rooms_updated.connect(_fill_rooms)
+	Account.finished.connect(_on_account_finished)
 	Net.start_discovery()
 	Net.fetch_public_rooms()
 	var margin: MarginContainer = MarginContainer.new()
@@ -117,17 +121,52 @@ func _refresh() -> void:
 # ----------------------------------------------------------------- conta
 func _build_account() -> void:
 	var v: VBoxContainer = _panel(Game.t("Conta", "Account"))
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	v.add_child(row)
-	var signed: bool = not Game.google_user.is_empty()
-	_login_label = Kit.label((Game.t("Google: ", "Google: ") + String(Game.google_user.get("name", ""))) if signed else Game.t("Jogando como convidado", "Playing as guest"), 20)
-	_login_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_login_label)
-	if signed:
-		row.add_child(Kit.button(Game.t("Sair da conta", "Sign out"), _sign_out, Vector2(200, 46), 18))
+	if Account.logged_in():
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		v.add_child(row)
+		_login_label = Kit.label(Game.t("Conta: ", "Account: ") + Account.account_name() + "  (@" + String(Game.account.get("user", "")) + ")  ☁ " + Game.t("progresso salvo na nuvem", "progress saved to the cloud"), 20)
+		_login_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_login_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(_login_label)
+		row.add_child(Kit.button(Game.t("Sair da conta", "Sign out"), Account.logout, Vector2(200, 46), 18))
 	else:
-		row.add_child(Kit.button(Game.t("Entrar com Google", "Sign in with Google"), _start_google, Vector2(260, 46), 18))
+		var signed: bool = not Game.google_user.is_empty()
+		_login_label = Kit.label((Game.t("Google: ", "Google: ") + String(Game.google_user.get("name", ""))) if signed else Game.t("Jogando como convidado (sem salvar na nuvem)", "Playing as guest (no cloud save)"), 20)
+		v.add_child(_login_label)
+		var form: HFlowContainer = HFlowContainer.new()
+		form.add_theme_constant_override("h_separation", 10)
+		v.add_child(form)
+		_acc_user = LineEdit.new()
+		_acc_user.placeholder_text = Game.t("usuário (a-z, 0-9, _)", "username (a-z, 0-9, _)")
+		_acc_user.max_length = 16
+		_acc_user.custom_minimum_size = Vector2(230, 42)
+		form.add_child(_acc_user)
+		_acc_pass = LineEdit.new()
+		_acc_pass.placeholder_text = Game.t("senha (6+)", "password (6+)")
+		_acc_pass.secret = true
+		_acc_pass.max_length = 64
+		_acc_pass.custom_minimum_size = Vector2(200, 42)
+		form.add_child(_acc_pass)
+		form.add_child(Kit.button(Game.t("Entrar", "Log in"), _do_login, Vector2(130, 44), 18))
+		form.add_child(Kit.button(Game.t("Criar conta", "Sign up"), _do_register, Vector2(170, 44), 18))
+		if signed:
+			form.add_child(Kit.button(Game.t("Sair do Google", "Sign out of Google"), _sign_out, Vector2(200, 44), 16))
+		else:
+			form.add_child(Kit.button(Game.t("Entrar com Google", "Sign in with Google"), _start_google, Vector2(240, 44), 16))
+		var note: Label = Kit.label(Game.t("Ao entrar em uma conta que já existe, o progresso da nuvem substitui o deste aparelho. Criando conta nova, o progresso atual é enviado.", "Logging into an existing account replaces this device's progress with the cloud one. A new account uploads your current progress."), 15, Color(0.7, 0.8, 0.95))
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(note)
+	var sr: HBoxContainer = HBoxContainer.new()
+	v.add_child(sr)
+	sr.add_child(Kit.label(Game.t("Servidor: ", "Server: "), 18))
+	_url_edit = LineEdit.new()
+	_url_edit.placeholder_text = "https://seu-servidor.exemplo"
+	_url_edit.text = String(Game.settings.get("server_url", ""))
+	_url_edit.custom_minimum_size = Vector2(380, 40)
+	_url_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_url_edit.text_changed.connect(_on_url_changed)
+	sr.add_child(_url_edit)
 	v.add_child(Kit.button(Game.t("Meu perfil / Personalizar", "My profile / Customize"), _on_profile, Vector2(300, 46), 18))
 	v.add_child(Kit.label(Game.t("Seu código de amigo: ", "Your friend code: ") + Net.friend_code(), 18, Color(0.7, 0.9, 1.0)))
 	var ne: HBoxContainer = HBoxContainer.new()
@@ -139,6 +178,29 @@ func _build_account() -> void:
 	_name_edit.custom_minimum_size = Vector2(220, 40)
 	_name_edit.text_changed.connect(_on_name_changed)
 	ne.add_child(_name_edit)
+
+
+func _on_url_changed(t: String) -> void:
+	Game.settings["server_url"] = t.strip_edges()
+	Game.save_game()
+	Net.found_rooms.clear()
+
+
+func _do_login() -> void:
+	_say(Game.t("Entrando...", "Logging in..."))
+	Account.login(_acc_user.text, _acc_pass.text)
+
+
+func _do_register() -> void:
+	_say(Game.t("Criando conta...", "Creating account..."))
+	Account.register(_acc_user.text, _acc_pass.text, Game.player_name)
+
+
+func _on_account_finished(ok: bool, text: String) -> void:
+	_say(text)
+	if ok:
+		_refresh()
+		Net.fetch_public_rooms()
 
 
 func _set_tab(tid: String) -> void:

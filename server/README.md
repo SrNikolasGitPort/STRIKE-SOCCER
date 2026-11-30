@@ -1,0 +1,23 @@
+# Servidor Strike Soccer (contas + progresso + salas públicas)
+
+Só Python 3 (sem dependências). Guarda contas (senha com PBKDF2-SHA256 + sal), progresso na nuvem
+e a lista de salas públicas.
+
+```bash
+python3 server/strike_server.py          # http://localhost:8080  (PORT / DATA_DIR opcionais)
+python3 server/test_server.py            # testes
+```
+
+## Publicar (precisa de HTTPS e de DISCO PERSISTENTE)
+Sem disco persistente as contas somem a cada reinício. Opções: **Fly.io** (`server/fly.toml` +
+`Dockerfile`, volume de 1 GB), Railway/Render com volume/disco, ou uma VPS qualquer com Caddy.
+
+## Ligar o jogo ao servidor
+- No app: Multiplayer → Conta → campo **Servidor** (cole a URL https).
+- Ou no build: Secret `MASTER_SERVER_URL` do GitHub (o build escreve `online.json`).
+
+## Limites conhecidos
+- O servidor NÃO retransmite partidas: a partida é host-cliente (ENet/UDP). O host precisa de porta
+  aberta (UPnP automático ou encaminhamento manual da UDP 24565). Celular em dados móveis (CGNAT)
+  normalmente não consegue hospedar; jogar como convidado de um PC/rede aberta funciona.
+- Progresso é "o último que salvou vence" (sem merge entre dois aparelhos ao mesmo tempo).
