@@ -122,8 +122,6 @@ func _process(_delta: float) -> void:
 	var total: float = Config.f("predict.advanced_s") if advanced else Config.f("predict.basic_s")
 	var sim: Dictionary = {}
 	var shooting: bool = bool(h.get("charging")) and bool(h.call("ball_in_range"))
-	if shooting and not advanced:
-		return   # sem prévia pontilhada do chute (fica só na Metavisão)
 	if shooting:
 		var aim: Vector3 = h.call("aim_direction")
 		var wish: Vector3 = h.get("in_wish")
@@ -149,8 +147,17 @@ func _process(_delta: float) -> void:
 	var i: int = 0
 	while i < pts.size() and idx < _mm.instance_count:
 		var fade: float = 1.0 - float(i) / float(maxi(pts.size(), 1)) * 0.75
-		_mm.set_instance_transform(idx, Transform3D(Basis.IDENTITY, pts[i] as Vector3))
-		_mm.set_instance_color(idx, Color(col.r, col.g, col.b, fade * (0.95 if advanced else 0.7)))
+		# pontos bem perto da bola somem (não formam faixa no peito do jogador) e a prévia
+		# básica usa pontos menores, que crescem aos poucos com a distância
+		var p0: Vector3 = pts[0] as Vector3
+		var dist0: float = (pts[i] as Vector3).distance_to(p0)
+		if dist0 < 2.5:
+			i += stride
+			continue
+		var grow: float = clampf((dist0 - 2.5) / 4.0, 0.0, 1.0)
+		var sz: float = (1.0 if advanced else 0.55) * (0.4 + 0.6 * grow)
+		_mm.set_instance_transform(idx, Transform3D(Basis.IDENTITY.scaled(Vector3(sz, sz, sz)), pts[i] as Vector3))
+		_mm.set_instance_color(idx, Color(col.r, col.g, col.b, fade * grow * (0.95 if advanced else 0.8)))
 		idx += 1
 		i += stride
 	_mm.visible_instance_count = idx

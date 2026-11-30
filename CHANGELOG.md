@@ -5,6 +5,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## 1.0.0-beta (tag única)
 
 ### Ajustes pós-beta
+- Shift Lock: a tecla Shift (além de Tab) trava a câmera/mira no PC; no mobile continua o botão MIRA.
+- Ball Predict do chute voltou: pontos menores, que somem perto da bola e crescem com a distância (sem a faixa azul no peito).
 - Nome do jogo agora é só "Strike Soccer" (WAWA removido do logo, telões, menus e nomes dos arquivos do release).
 - Melhoria geral: FOV que abre com a velocidade, cabeça dos jogadores acompanha a bola.
 - Melhoria geral: gramado com listras mais marcadas, torcida que pula no gol, confete colorido, sombra blob sob a bola (altura legível mesmo em qualidade baixa) e poeira de grama ao correr.
