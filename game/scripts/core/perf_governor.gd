@@ -5,7 +5,8 @@ extends Node
 const LOW_MIN_SCALE: float = 0.52
 const MEDIUM_MIN_SCALE: float = 0.62
 const HIGH_MIN_SCALE: float = 0.72
-const TARGET_FPS: float = 50.0
+const TARGET_FPS_MOBILE: float = 50.0
+const TARGET_FPS_DESKTOP: float = 58.0
 const SAMPLE_INTERVAL: float = 1.5
 const DOWN_STEP: float = 0.06
 const UP_STEP: float = 0.025
@@ -16,12 +17,14 @@ var _scale: float = 1.0
 var _max_scale: float = 1.0
 var _min_scale: float = MEDIUM_MIN_SCALE
 var _enabled: bool = true
+var _last_quality: int = -1
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_enabled = DisplayServer.get_name() != "headless"
 	_configure_quality_limits()
+	_last_quality = Config.quality_level
 	_scale = _max_scale
 	_apply()
 
@@ -43,6 +46,10 @@ func _configure_quality_limits() -> void:
 func _process(delta: float) -> void:
 	if not _enabled:
 		return
+	if Config.quality_level != _last_quality:
+		_configure_quality_limits()
+		_last_quality = Config.quality_level
+		_apply()
 	if not bool(Game.settings.get("dyn_res", true)):
 		if absf(_scale - _max_scale) > 0.001:
 			_scale = _max_scale
@@ -54,7 +61,8 @@ func _process(delta: float) -> void:
 	_acc = 0.0
 	var fps: float = Engine.get_frames_per_second()
 	var cap: float = float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
-	var target: float = minf(TARGET_FPS, cap * 0.85)
+	var platform_target: float = TARGET_FPS_MOBILE if OS.has_feature("mobile") else TARGET_FPS_DESKTOP
+	var target: float = minf(platform_target, cap * 0.85)
 	var old: float = _scale
 	if fps < target - 2.0:
 		_scale = maxf(_scale - DOWN_STEP, _min_scale)
