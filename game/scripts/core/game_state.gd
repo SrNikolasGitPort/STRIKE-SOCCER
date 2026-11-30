@@ -29,6 +29,7 @@ var online_size: int = 2
 const ADMIN_SALT: String = "swawa:admin:v1:"
 const ADMIN_HASH: String = "b2b252d51dc01ec902d1f94452e9af30514c654f7c309c5ab843dc9536551730"
 var admin_unlocked: bool = false
+var touch_shot_power: float = -1.0   # chute analógico no celular: força 0..1 (-1 = sem arrasto)
 
 var coins: int = 300
 var xp: int = 0
@@ -40,7 +41,7 @@ var friends: Array = []
 var google_user: Dictionary = {}
 var settings: Dictionary = {
 	"vol_master": 0.9, "vol_sfx": 1.0, "vol_music": 0.6,
-	"lang": "pt", "reduce_cutscenes": false, "quality": -1, "show_fps": false, "touch_scale": 1.0,
+	"lang": "pt", "reduce_cutscenes": false, "quality": -1, "show_fps": false, "touch_scale": 1.0, "touch_opacity": 0.55, "cam_sens": 1.0, "ball_arrow": true,
 }
 
 # Perfil e personalização (Multiplayer): bio, título, avatar, cores do uniforme/aura/cabelo.

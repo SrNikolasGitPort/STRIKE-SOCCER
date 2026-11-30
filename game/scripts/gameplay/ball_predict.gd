@@ -122,6 +122,8 @@ func _process(_delta: float) -> void:
 	var total: float = Config.f("predict.advanced_s") if advanced else Config.f("predict.basic_s")
 	var sim: Dictionary = {}
 	var shooting: bool = bool(h.get("charging")) and bool(h.call("ball_in_range"))
+	if shooting and not advanced:
+		return   # sem prévia pontilhada do chute (fica só na Metavisão)
 	if shooting:
 		var aim: Vector3 = h.call("aim_direction")
 		var wish: Vector3 = h.get("in_wish")

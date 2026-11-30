@@ -26,11 +26,11 @@
     "mass": 0.45,
     "bounce": 0.6,
     "friction": 0.6,
-    "linear_damp": 0.1,
+    "linear_damp": 0.05,
     "angular_damp": 0.8,
     "magnus_k": 0.014,
     "max_speed": 60.0,
-    "air_drag": 0.005,
+    "air_drag": 0.0032,
     "roll_resist": 0.9,
     "reset_height": 0.5
   },
@@ -59,11 +59,11 @@
   },
   "kick": {
     "range": 1.7,
-    "min_power": 9.0,
-    "max_power": 28.0,
-    "charge_time_s": 0.85,
+    "min_power": 23.0,
+    "max_power": 54.0,
+    "charge_time_s": 0.55,
     "shot_loft": 0.12,
-    "pass_speed": 15.0,
+    "pass_speed": 20.0,
     "pass_loft": 0.04,
     "lob_speed": 12.0,
     "lob_loft": 0.7,
@@ -77,7 +77,7 @@
     "overcharge_error_deg": 9.0,
     "sweet_lo": 0.55,
     "sweet_hi": 0.85,
-    "pass_max_speed": 22.0
+    "pass_max_speed": 31.0
   },
   "camera": {
     "distance": 7.0,

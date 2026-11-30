@@ -271,6 +271,13 @@ func _run() -> void:
 	await _phys(3)
 	_check(not bool(h.call("head_range")), "bola no chão não é cabeceio")
 	(h as Node3D).global_position = h_pos
+	h.set("_aim_analog", 0.0)
+	var aim0: Vector3 = h.call("aim_direction")
+	h.set("_aim_analog", 1.0)
+	var aim1: Vector3 = h.call("aim_direction")
+	h.set("_aim_analog", 0.0)
+	_check(aim0.angle_to(aim1) > 0.5, "chute analógico: arrasto lateral muda a direção do chute (%.2f rad)" % aim0.angle_to(aim1))
+	_check(float(root.get_node("Config").call("f", "kick.min_power")) >= 20.0, "chute mínimo não é lento")
 	h.set("char_id", "nikolas")
 	_check(bool(h.call("_is_admin")), "passivas da Classe Admin ativas no Nikolas")
 	h.set("char_id", orig_id)

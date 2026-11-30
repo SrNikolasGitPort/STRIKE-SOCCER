@@ -67,6 +67,9 @@ func _ready() -> void:
 	fx = FxScript.new()
 	fx.online = online
 	add_child(fx)
+	var pmark: Node3D = (load("res://scripts/gameplay/pass_marker.gd") as GDScript).new()
+	pmark.set("arena", self)
+	add_child(pmark)
 	var predict: Node3D = PredictScript.new()
 	predict.set("arena", self)
 	add_child(predict)
@@ -911,6 +914,13 @@ func _show_results() -> void:
 
 
 # ------------------------------------------------------------------- pausa
+func _notification(what: int) -> void:
+	# Pausa sozinho ao sair do app (QOL): só offline, em jogo.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not online and state == State.PLAYING \
+			and bool(Game.settings.get("auto_pause", true)) and not get_tree().paused:
+		_toggle_pause()
+
+
 func _toggle_pause() -> void:
 	if online or state == State.FINISHED:
 		return

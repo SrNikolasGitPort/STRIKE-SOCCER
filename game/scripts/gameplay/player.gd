@@ -41,6 +41,7 @@ var _dodge_cd: float = 0.0
 var _tackle_t: float = 0.0
 var in_jump: bool = false
 var _key_elev: float = 0.0
+var _aim_analog: float = 0.0   # -1..1: mira analógica (esq/dir) do chute
 var in_elev: float = 0.0                # 0..1: elevação do chute (mira para cima)
 var aim_lock: bool = false              # trava de mira (shift lock): corpo sempre olha para a mira
 var in_skill: Array[bool] = [false, false, false, false, false, false, false, false]
@@ -521,8 +522,13 @@ func _read_human_input() -> void:
 	in_pass = Input.is_action_just_pressed("pass")
 	if Input.is_action_just_pressed("jump"):
 		in_jump = true
-	var dv: float = Input.get_axis("aim_down", "aim_up")
-	_key_elev = clampf(minf(_key_elev, in_elev) + dv * 1.5 * get_physics_process_delta_time(), 0.0, 1.0)
+	var up_s: float = Input.get_action_strength("aim_up")
+	if up_s > 0.01 and up_s < 0.995:
+		_key_elev = up_s   # analógico (arrasto no botão CHUTE): altura proporcional ao arrasto
+	else:
+		var dv: float = Input.get_axis("aim_down", "aim_up")
+		_key_elev = clampf(minf(_key_elev, in_elev) + dv * 1.5 * get_physics_process_delta_time(), 0.0, 1.0)
+	_aim_analog = Input.get_axis("aim_left", "aim_right") if is_human else 0.0
 	var cam_elev: float = 0.0
 	if rig != null and rig.has_method("look_up"):
 		cam_elev = float(rig.call("look_up"))
@@ -731,9 +737,11 @@ func aim_direction() -> Vector3:
 	var aim: Vector3 = Vector3(facing.x, 0.0, facing.z).normalized()
 	if in_aim.length() > 0.1:
 		aim = Vector3(in_aim.x, 0.0, in_aim.z).normalized()
+	if absf(_aim_analog) > 0.03:
+		aim = aim.rotated(Vector3.UP, -_aim_analog * deg_to_rad(50.0))
 	var to_goal: Vector3 = attack_goal - global_position
 	to_goal.y = 0.0
-	if to_goal.length() > 0.5:
+	if to_goal.length() > 0.5 and absf(_aim_analog) < 0.15:
 		to_goal = to_goal.normalized()
 		var max_angle: float = deg_to_rad(Config.f("kick.aim_assist_angle_deg"))
 		if vision_t > 0.0:
@@ -1320,9 +1328,9 @@ func _animate(delta: float) -> void:
 		if slide_t > 0.0 or fall_t > 0.0:
 			_shin_l.rotation.x = -0.1
 			_shin_r.rotation.x = -0.1
-		var elbow: float = -(0.35 + 0.8 * amount)
+		var elbow: float = -(0.04 + 0.5 * amount)
 		if stun_t > 0.0 or not is_on_floor():
-			elbow = -0.15
+			elbow = -0.05
 		_fore_l.rotation.x = elbow
 		_fore_r.rotation.x = elbow
 		var lean: float = -amount * 0.14

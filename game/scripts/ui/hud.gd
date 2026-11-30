@@ -20,6 +20,7 @@ var _names: Array[String] = ["AZUL", "VERMELHO"]
 var _last_score: Array[int] = [0, 0]
 var _root: Control
 var _elev_bar: ProgressBar
+var _ball_arrow: Polygon2D = null
 var _cross: Label
 const KitScript = preload("res://scripts/ui/ui_kit.gd")
 
@@ -257,13 +258,49 @@ func set_locked(on: bool) -> void:
 	toast(Game.t("Trava de mira: ON", "Aim lock: ON") if on else Game.t("Trava de mira: OFF", "Aim lock: OFF"), Color(0.5, 0.9, 1.0))
 
 
+## Seta na borda da tela apontando para a bola quando ela está fora da câmera.
+func _update_ball_arrow() -> void:
+	if _root == null or _player == null:
+		return
+	if _ball_arrow == null:
+		_ball_arrow = Polygon2D.new()
+		_ball_arrow.polygon = PackedVector2Array([Vector2(0, -20), Vector2(15, 14), Vector2(0, 7), Vector2(-15, 14)])
+		_ball_arrow.color = Color(1.0, 0.85, 0.3, 0.9)
+		_ball_arrow.visible = false
+		_root.add_child(_ball_arrow)
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	var ball: Node = _player.get("ball")
+	if cam == null or ball == null or not bool(Game.settings.get("ball_arrow", true)):
+		_ball_arrow.visible = false
+		return
+	var wp: Vector3 = (ball as Node3D).global_position
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var behind: bool = cam.is_position_behind(wp)
+	var sp: Vector2 = cam.unproject_position(wp)
+	var margin: float = 70.0
+	if not behind and sp.x > margin and sp.x < view.x - margin and sp.y > margin and sp.y < view.y - margin:
+		_ball_arrow.visible = false
+		return
+	var center: Vector2 = view * 0.5
+	var dir: Vector2 = sp - center
+	if behind:
+		dir = -dir
+	if dir.length() < 1.0:
+		dir = Vector2(0.0, 1.0)
+	dir = dir.normalized()
+	var half: Vector2 = view * 0.5 - Vector2(margin, margin)
+	var k: float = minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
+	_ball_arrow.position = center + dir * k
+	_ball_arrow.rotation = dir.angle() + PI / 2.0
+	_ball_arrow.visible = true
+
+
 func update_bars(stamina_ratio: float, charge: float, charging: bool) -> void:
 	if _root != null:
 		KitScript.apply_safe(_root)
 	if _player != null and is_instance_valid(_player):
-		var e: float = float(_player.get("in_elev"))
-		_elev_bar.visible = e > 0.02 or charging
-		_elev_bar.value = e
+		_elev_bar.visible = false
+		_update_ball_arrow()
 	_stamina_bar.value = stamina_ratio
 	_stamina_bar.modulate = Color(1.0, 0.45, 0.35) if stamina_ratio < 0.25 else Color.WHITE
 	_power_bar.visible = charging

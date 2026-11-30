@@ -5,6 +5,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## 1.0.0-beta (tag única)
 
 ### Ajustes pós-beta
+- Chute analógico: arraste o botão CHUTE (lado = direção até ±50°, cima = altura) com seta de mira; no PC, X/C e F/Z.
+- Chutes e passes bem mais rápidos (menos arrasto, carga mais curta).
+- Removida a prévia azul do chute (ficou só na Metavisão); cotovelo do avatar corrigido (braço não fica mais torto).
+- QOL: tamanho/opacidade dos botões e sensibilidade da câmera nas Configurações, marcador do alvo do passe, pausa automática ao sair do app, toggles de tremor de câmera, seta da bola e resolução dinâmica; botões mobile sem sobreposição.
 - Sprint removido: o jogador corre sozinho gastando stamina (barra fica vermelha no fim); botões mobile reorganizados em arco ao redor do CHUTE.
 - Cabeceio: bola alta ao alcance da cabeça; segure Chute/Passe e o jogador pula e cabeceia.
 - Avatares em estilo Roblox (blocos, cabelo em blocos, rosto anime).

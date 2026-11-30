@@ -8,6 +8,8 @@ const KitScript = preload("res://scripts/ui/ui_kit.gd")
 
 var enabled: bool = false
 var _shoot_y0: float = 0.0
+var _shoot_p0: Vector2 = Vector2.ZERO
+var _shoot_drag: Vector2 = Vector2.ZERO   # arrasto analógico do botão CHUTE (px)
 
 var _joy_id: int = -1
 var _joy_origin: Vector2 = Vector2.ZERO
@@ -49,9 +51,15 @@ func _layout() -> void:
 	var view: Vector2 = get_viewport_rect().size
 	var inset: Vector4 = KitScript.safe_inset(get_viewport())
 	var m: float = Config.f("touch.margin")
-	var big: float = Config.f("touch.button_big_radius")
-	var small: float = Config.f("touch.button_small_radius")
+	var sc: float = clampf(float(Game.settings.get("touch_scale", 1.0)), 0.7, 1.4)
+	var big: float = Config.f("touch.button_big_radius") * sc
+	var small: float = Config.f("touch.button_small_radius") * sc
 	var gap: float = 14.0
+	for rk: String in ["pass", "jump", "dribble", "tackle", "awaken"]:
+		_buttons[rk]["radius"] = small
+	_buttons["shoot"]["radius"] = big
+	_buttons["lock"]["radius"] = small * 0.8
+	_buttons["reset"]["radius"] = small * 0.55
 	var shoot: Vector2 = Vector2(view.x - inset.z - m * 0.6 - big, view.y - inset.w - m * 0.6 - big)
 	_buttons["shoot"]["center"] = shoot
 	# Botões em arco ao redor do CHUTE (alcance natural do polegar): anel 1 = ações frequentes,
@@ -59,10 +67,10 @@ func _layout() -> void:
 	var r1: float = big + small + gap
 	var r2: float = r1 + small * 2.0 + gap
 	_buttons["pass"]["center"] = shoot + _arc(r1, 180.0)
-	_buttons["dribble"]["center"] = shoot + _arc(r1, 143.0)
-	_buttons["jump"]["center"] = shoot + _arc(r1, 106.0)
+	_buttons["dribble"]["center"] = shoot + _arc(r1, 134.0)
+	_buttons["jump"]["center"] = shoot + _arc(r1, 88.0)
 	_buttons["tackle"]["center"] = shoot + _arc(r2, 168.0)
-	_buttons["awaken"]["center"] = shoot + _arc(r2, 124.0)
+	_buttons["awaken"]["center"] = shoot + _arc(r2, 128.0)
 	_buttons["lock"]["center"] = Vector2(view.x - inset.z - 50.0, 130.0 + inset.y)
 	_buttons["reset"]["center"] = Vector2(view.x - inset.z - 50.0, 215.0 + inset.y)
 	for key: String in _buttons.keys():
@@ -97,11 +105,20 @@ func _input(event: InputEvent) -> void:
 			_joy_pos = drag.position
 			_update_stick()
 		elif int((_buttons["shoot"] as Dictionary)["finger"]) == drag.index:
-			# arrastar o botão de chute para cima/baixo ajusta a elevação do chute
-			var dy: float = _shoot_y0 - drag.position.y
-			if absf(dy) > 14.0:
-				Input.action_press("aim_up" if dy > 0.0 else "aim_down", clampf(absf(dy) / 120.0, 0.3, 1.0))
-				Input.action_release("aim_down" if dy > 0.0 else "aim_up")
+			# CHUTE ANALÓGICO: arrastar o botão mira o chute. Horizontal = direção (até ±50°),
+			# vertical = altura (quanto mais arrasta pra cima, mais alto).
+			_shoot_drag = drag.position - _shoot_p0
+			var ax: float = clampf(_shoot_drag.x / 110.0, -1.0, 1.0)
+			if absf(_shoot_drag.x) > 10.0:
+				Input.action_press("aim_right" if ax > 0.0 else "aim_left", clampf(absf(ax), 0.05, 0.98))
+				Input.action_release("aim_left" if ax > 0.0 else "aim_right")
+			else:
+				Input.action_release("aim_left")
+				Input.action_release("aim_right")
+			var dy: float = -_shoot_drag.y
+			if dy > 12.0:
+				Input.action_press("aim_up", clampf(dy / 110.0, 0.05, 0.98))
+				Input.action_release("aim_down")
 			else:
 				Input.action_release("aim_up")
 				Input.action_release("aim_down")
@@ -115,6 +132,8 @@ func _on_press(index: int, pos: Vector2) -> void:
 			Input.action_press(String(b["action"]))
 			if key == "shoot":
 				_shoot_y0 = pos.y
+				_shoot_p0 = pos
+				_shoot_drag = Vector2.ZERO
 			return
 	var view: Vector2 = get_viewport_rect().size
 	if _joy_id == -1 and pos.x < view.x * Config.f("touch.joystick_zone_fraction"):
@@ -133,6 +152,9 @@ func _on_release(index: int) -> void:
 			if key == "shoot":
 				Input.action_release("aim_up")
 				Input.action_release("aim_down")
+				Input.action_release("aim_left")
+				Input.action_release("aim_right")
+				_shoot_drag = Vector2.ZERO
 	if index == _joy_id:
 		_joy_id = -1
 		_joy_strength = Vector2.ZERO
@@ -180,7 +202,8 @@ func _awaken_state() -> Vector2:
 func _draw() -> void:
 	if not enabled:
 		return
-	var opacity: float = Config.f("touch.opacity")
+	_draw_aim_hint()
+	var opacity: float = clampf(float(Game.settings.get("touch_opacity", Config.f("touch.opacity"))), 0.15, 1.0)
 	var radius: float = Config.f("touch.joystick_radius")
 	var view: Vector2 = get_viewport_rect().size
 	var tms: float = float(Time.get_ticks_msec()) / 1000.0
@@ -231,3 +254,16 @@ func _draw() -> void:
 		var tpos: Vector2 = c + Vector2(-r, float(fs) * 0.35)
 		draw_string_outline(font, tpos, label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, 6, Color(0, 0, 0, 0.8 * dim))
 		draw_string(font, tpos, label, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Color(1.0, 1.0, 1.0, minf(opacity + 0.45, 1.0) * dim))
+
+
+## Seta de mira do chute analógico: mostra para onde (e quão alto) o chute vai enquanto arrasta.
+func _draw_aim_hint() -> void:
+	if int((_buttons["shoot"] as Dictionary)["finger"]) == -1:
+		return
+	var c: Vector2 = (_buttons["shoot"] as Dictionary)["center"]
+	var v: Vector2 = _shoot_drag.limit_length(110.0)
+	var col: Color = Color(1.0, 0.9, 0.35, 0.9)
+	draw_arc(c, float((_buttons["shoot"] as Dictionary)["radius"]) * 1.25, 0.0, TAU, 40, Color(1.0, 0.9, 0.35, 0.35), 3.0)
+	if v.length() > 8.0:
+		draw_line(c, c + v, col, 5.0)
+		draw_circle(c + v, 11.0, col)

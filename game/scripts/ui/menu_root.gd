@@ -233,6 +233,28 @@ func _build_settings() -> Control:
 		row.add_child(sl)
 		v.add_child(row)
 
+	v.add_child(Kit.label(Game.t("Controles e câmera", "Controls and camera"), 22, Color(1.0, 0.9, 0.5)))
+	for e2: Array in [["touch_scale", "Tamanho dos botões", "Button size", 0.7, 1.4], ["touch_opacity", "Opacidade dos botões", "Button opacity", 0.2, 1.0], ["cam_sens", "Sensibilidade da câmera", "Camera sensitivity", 0.5, 2.0]]:
+		var row2: HBoxContainer = HBoxContainer.new()
+		var l2: Label = Kit.label(Game.t(String(e2[1]), String(e2[2])), 20)
+		l2.custom_minimum_size = Vector2(260, 0)
+		row2.add_child(l2)
+		var sl2: HSlider = HSlider.new()
+		sl2.min_value = float(e2[3])
+		sl2.max_value = float(e2[4])
+		sl2.step = 0.05
+		sl2.value = float(Game.settings.get(String(e2[0]), 1.0))
+		sl2.custom_minimum_size = Vector2(320, 30)
+		sl2.value_changed.connect(_on_setting.bind(String(e2[0])))
+		row2.add_child(sl2)
+		v.add_child(row2)
+	for t2: Array in [["pass_marker", "Marcador do alvo do passe", "Pass target marker", true], ["ball_arrow", "Seta apontando a bola fora da tela", "Off-screen ball arrow", true], ["cam_shake", "Tremor de câmera nos chutes", "Camera shake on kicks", true], ["auto_pause", "Pausar sozinho ao sair do app", "Auto-pause when leaving the app", true], ["dyn_res", "Resolução dinâmica (mantém o FPS)", "Dynamic resolution (keeps FPS)", true]]:
+		var tg: CheckButton = CheckButton.new()
+		tg.text = Game.t(String(t2[1]), String(t2[2]))
+		tg.button_pressed = bool(Game.settings.get(String(t2[0]), bool(t2[3])))
+		tg.toggled.connect(_on_toggle.bind(String(t2[0])))
+		v.add_child(tg)
+
 	var q_row: HBoxContainer = HBoxContainer.new()
 	q_row.add_child(Kit.label(Game.t("Qualidade gráfica: ", "Graphics quality: "), 22))
 	var q_names: Array = [Game.t("Auto", "Auto"), Game.t("Baixa", "Low"), Game.t("Média", "Medium"), Game.t("Alta", "High")]
@@ -251,7 +273,7 @@ func _build_settings() -> Control:
 	fps.toggled.connect(_on_toggle.bind("show_fps"))
 	v.add_child(fps)
 
-	v.add_child(Kit.label(Game.t("Controles (PC): WASD mover • botão direito do mouse/setas girar câmera • roda zoom • corrida automática (usa stamina) • Espaço chute (segure) • bola alta: segure Chute/Passe para cabecear • E passe • F passe alto • Q drible • C desarme • 1-3 skills • G despertar (barra de Fluxo cheia) • 4-6 skills de Despertar • T enche o Fluxo (treino) • Esc pausa", "Controls (PC): WASD move • right mouse/arrows rotate camera • wheel zoom • auto-run (uses stamina) • Space shoot (hold) • high ball: hold Shoot/Pass to head it • E pass • F lob • Q dribble • C tackle • 1-3 skills • G awaken (Flow bar full) • 4-6 Awakening skills • T fill Flow (training) • Esc pause"), 16, Color(0.8, 0.9, 1.0)))
+	v.add_child(Kit.label(Game.t("Controles (PC): WASD mover • botão direito do mouse/setas girar câmera • roda zoom • corrida automática (usa stamina) • Espaço chute (segure; X/C mira lado, F/Z altura = chute analógico) • bola alta: segure Chute/Passe para cabecear • E passe • F passe alto • Q drible • C desarme • 1-3 skills • G despertar (barra de Fluxo cheia) • 4-6 skills de Despertar • T enche o Fluxo (treino) • Esc pausa", "Controls (PC): WASD move • right mouse/arrows rotate camera • wheel zoom • auto-run (uses stamina) • Space shoot (hold; X/C aim sideways, F/Z height = analog shot) • high ball: hold Shoot/Pass to head it • E pass • F lob • Q dribble • C tackle • 1-3 skills • G awaken (Flow bar full) • 4-6 Awakening skills • T fill Flow (training) • Esc pause"), 16, Color(0.8, 0.9, 1.0)))
 	v.add_child(Kit.button(Game.t("Apagar progresso", "Reset progress"), _on_reset, Vector2(260, 44), 18))
 	var cred: Label = Kit.label("Strike Soccer WAWA v%s — fan game não oficial de Blue Lock (obra de Muneyuki Kaneshiro e Kota Nomura). Sem fins lucrativos. Fonte Inter (OFL). Veja CREDITS.md." % Config.VERSION, 14, Color(0.7, 0.8, 1.0))
 	cred.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -269,6 +291,11 @@ func _set_lang(l: String) -> void:
 	Game.settings["lang"] = l
 	Game.save_game()
 	_go("settings")
+
+
+func _on_setting(value: float, key: String) -> void:
+	Game.settings[key] = value
+	Game.save_game()
 
 
 func _on_volume(value: float, key: String) -> void:

@@ -5,7 +5,7 @@ extends Node
 
 const ACTIONS: PackedStringArray = [
 	"move_left", "move_right", "move_forward", "move_back",
-	"sprint", "shoot", "pass", "jump", "aim_up", "aim_down", "lock", "reset_ball", "toggle_quality", "pause", "awaken_test",
+	"sprint", "shoot", "pass", "jump", "aim_up", "aim_down", "aim_left", "aim_right", "lock", "reset_ball", "toggle_quality", "pause", "awaken_test",
 	"dribble", "tackle", "awaken", "cam_left", "cam_right", "cam_up", "cam_down",
 	"skill_1", "skill_2", "skill_3", "skill_4", "skill_5", "skill_6", "skill_7", "skill_8",
 ]
@@ -26,6 +26,8 @@ func _ready() -> void:
 	_key("pass", KEY_E)
 	_key("aim_up", KEY_F)
 	_key("aim_down", KEY_Z)
+	_key("aim_left", KEY_X)
+	_key("aim_right", KEY_C)
 	_key("lock", KEY_TAB)
 	_key("dribble", KEY_Q)
 	_key("tackle", KEY_C)

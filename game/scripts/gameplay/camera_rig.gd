@@ -86,6 +86,8 @@ func is_cinematic() -> bool:
 
 
 func shake(amount: float) -> void:
+	if not bool(Game.settings.get("cam_shake", true)):
+		return
 	_shake = maxf(_shake, amount)
 
 
@@ -110,8 +112,9 @@ func world_wish(iv: Vector2) -> Vector3:
 
 
 func _rotate(dx: float, dy: float) -> void:
-	yaw += dx * Config.f("camera.sensitivity")
-	pitch = clampf(pitch + dy * Config.f("camera.sensitivity"), deg_to_rad(Config.f("camera.min_pitch_deg")), deg_to_rad(Config.f("camera.max_pitch_deg")))
+	var sens: float = Config.f("camera.sensitivity") * clampf(float(Game.settings.get("cam_sens", 1.0)), 0.4, 2.0)
+	yaw += dx * sens
+	pitch = clampf(pitch + dy * sens, deg_to_rad(Config.f("camera.min_pitch_deg")), deg_to_rad(Config.f("camera.max_pitch_deg")))
 
 
 func toggle_lock() -> void:

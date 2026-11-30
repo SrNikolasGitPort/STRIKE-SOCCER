@@ -22,6 +22,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not _enabled:
 		return
+	if not bool(Game.settings.get("dyn_res", true)):
+		if _scale < 1.0:
+			_scale = 1.0
+			_apply()
+		return
 	_acc += delta
 	if _acc < 1.5:
 		return
