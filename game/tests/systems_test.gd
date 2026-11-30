@@ -245,7 +245,8 @@ func _run() -> void:
 	var ball_n: RigidBody3D = m.get("ball")
 	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
 	ball_n.call("reset_to", Vector3(11.0, 0.35, 0.0))
-	await _phys(3)
+	await _wait_ball(ball_n, Vector3(11.0, 0.35, 0.0))
+	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
 	ball_n.set_meta("last_team", 1 - int(h.get("team")))
 	print("  dbg: ball=%s h=%s state=%s last_team=%s team=%s" % [str(ball_n.global_position), str((h as Node3D).global_position), str(m.get("state")), str(ball_n.get_meta("last_team", -9)), str(h.get("team"))])
 	var grabbed: bool = bool(skl.call("_grab", h, 5.0, m, 0.5, 0.8))
@@ -263,7 +264,8 @@ func _run() -> void:
 	# cabeceio: bola na altura da cabeça, perto do jogador
 	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
 	ball_n.call("reset_to", Vector3(10.5, 1.9, 0.0))
-	await _phys(3)
+	await _wait_ball(ball_n, Vector3(10.5, 1.9, 0.0))
+	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
 	var hb: Node = h.get("ball")
 	print("  dbg2: same=%s hb=%s hr=%s body_h=%s" % [str(hb == ball_n), str((hb as Node3D).global_position if hb != null else Vector3.ZERO), str(h.call("head_range")), "-"])
 	_check(bool(h.call("head_range")), "bola alta ao alcance da cabeça permite cabeceio")
@@ -305,3 +307,11 @@ func _run() -> void:
 func _phys(n: int) -> void:
 	for _i: int in range(n):
 		await physics_frame
+
+
+## Espera (até ~60 ticks de física) a bola aparecer perto do ponto, pois o nó fica desatualizado após reset_to.
+func _wait_ball(ball_n: Node3D, target: Vector3) -> void:
+	for _i: int in range(60):
+		await physics_frame
+		if ball_n.global_position.distance_to(target) < 0.5 and _i >= 2:
+			return
