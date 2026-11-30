@@ -41,7 +41,7 @@ var friends: Array = []
 var google_user: Dictionary = {}
 var settings: Dictionary = {
 	"vol_master": 0.9, "vol_sfx": 1.0, "vol_music": 0.6,
-	"lang": "pt", "reduce_cutscenes": false, "quality": -1, "show_fps": false, "touch_scale": 1.0, "touch_opacity": 0.55, "cam_sens": 1.0, "ball_arrow": true,
+	"lang": "pt", "reduce_cutscenes": false, "quality": -1, "show_fps": false, "dyn_res": true, "touch_scale": 1.0, "touch_opacity": 0.55, "cam_sens": 1.0, "ball_arrow": true,
 }
 
 # Perfil e personalização (Multiplayer): bio, título, avatar, cores do uniforme/aura/cabelo.

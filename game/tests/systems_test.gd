@@ -244,13 +244,13 @@ func _run() -> void:
 	var skl: GDScript = load("res://scripts/gameplay/skills.gd") as GDScript
 	var ball_n: RigidBody3D = m.get("ball")
 	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
-	ball_n.call("reset_to", Vector3(11.0, 0.35, 0.0))
-	await _wait_ball(ball_n, Vector3(11.0, 0.35, 0.0))
-	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
+	# Arrange a deterministic loose-ball scenario and test synchronously: bots may
+	# otherwise kick the ball away while the test waits for physics frames.
+	ball_n.global_position = Vector3(11.0, 0.35, 0.0)
+	ball_n.linear_velocity = Vector3.ZERO
+	ball_n.angular_velocity = Vector3.ZERO
 	ball_n.set_meta("last_team", 1 - int(h.get("team")))
-	print("  dbg: ball=%s h=%s state=%s last_team=%s team=%s" % [str(ball_n.global_position), str((h as Node3D).global_position), str(m.get("state")), str(ball_n.get_meta("last_team", -9)), str(h.get("team"))])
 	var grabbed: bool = bool(skl.call("_grab", h, 5.0, m, 0.5, 0.8))
-	print("  dbg3: grabbed=%s" % str(grabbed))
 	_check(grabbed, "skill de defesa rouba a bola em área")
 	_check(int(ball_n.get_meta("last_team", -1)) == int(h.get("team")), "bola roubada passa a ser do time da skill")
 	(h as Node3D).global_position = h_pos
@@ -263,14 +263,16 @@ func _run() -> void:
 	_check(steal_styles == 4, "estilo de cutscene de roubo por personagem (%d/4)" % steal_styles)
 	# cabeceio: bola na altura da cabeça, perto do jogador
 	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
-	ball_n.call("reset_to", Vector3(10.5, 1.9, 0.0))
-	await _wait_ball(ball_n, Vector3(10.5, 1.9, 0.0))
+	# Testa a zona de cabeceio sem aguardar a física: a bola poderia cair ou ser
+	# deslocada pelos bots durante a espera, tornando o resultado não determinístico.
 	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
-	var hb: Node = h.get("ball")
-	print("  dbg2: same=%s hb=%s hr=%s body_h=%s" % [str(hb == ball_n), str((hb as Node3D).global_position if hb != null else Vector3.ZERO), str(h.call("head_range")), "-"])
+	ball_n.global_position = Vector3(10.5, 1.9, 0.0)
+	ball_n.linear_velocity = Vector3.ZERO
+	ball_n.angular_velocity = Vector3.ZERO
 	_check(bool(h.call("head_range")), "bola alta ao alcance da cabeça permite cabeceio")
-	ball_n.call("reset_to", Vector3(10.5, 0.35, 0.0))
-	await _phys(3)
+	ball_n.global_position = Vector3(10.5, 0.35, 0.0)
+	ball_n.linear_velocity = Vector3.ZERO
+	ball_n.angular_velocity = Vector3.ZERO
 	_check(not bool(h.call("head_range")), "bola no chão não é cabeceio")
 	(h as Node3D).global_position = h_pos
 	h.set("_aim_analog", 0.0)
