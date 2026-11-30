@@ -15,6 +15,7 @@ Fan game 3D de futebol inspirado em **Blue Lock** (mangá e anime), com a jogabi
 - Câmera 3ª pessoa dinâmica
 - Controles: teclado, gamepad e toque (joystick + botões virtuais)
 - Qualidade gráfica Baixo/Médio/Alto (tecla F2)
+- Resolução 3D dinâmica opcional: reduz a escala de renderização sob carga e recupera gradualmente quando há folga; a interface permanece nítida
 - CI: valida dados, checa o GDScript e gera `.exe` (zip) e `.apk` automaticamente
 
 ## Controles

@@ -1,44 +1,65 @@
 extends Node
-## Resolução dinâmica: se o FPS cai, reduz a escala de renderização 3D (a UI continua nítida);
-## quando o aparelho folga, sobe de volta. Mantém o jogo fluido em celulares fracos.
+## Resolução dinâmica com limites definidos pela qualidade escolhida.
+## A interface continua na resolução nativa; apenas a renderização 3D é ajustada.
 
-const MIN_SCALE: float = 0.6
-const MAX_SCALE: float = 1.0
+const LOW_MIN_SCALE: float = 0.52
+const MEDIUM_MIN_SCALE: float = 0.62
+const HIGH_MIN_SCALE: float = 0.72
 const TARGET_FPS: float = 50.0
+const SAMPLE_INTERVAL: float = 1.5
+const DOWN_STEP: float = 0.06
+const UP_STEP: float = 0.025
+const RECOVERY_MARGIN: float = 10.0
 
 var _acc: float = 0.0
 var _scale: float = 1.0
+var _max_scale: float = 1.0
+var _min_scale: float = MEDIUM_MIN_SCALE
 var _enabled: bool = true
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_enabled = DisplayServer.get_name() != "headless"
-	if OS.has_feature("mobile"):
-		_scale = 0.9
-		_apply()
+	_configure_quality_limits()
+	_scale = _max_scale
+	_apply()
+
+
+func _configure_quality_limits() -> void:
+	match Config.quality_level:
+		Config.Quality.LOW:
+			_max_scale = Config.f("quality.low_scale_3d")
+			_min_scale = minf(LOW_MIN_SCALE, _max_scale)
+		Config.Quality.MEDIUM:
+			_max_scale = Config.f("quality.medium_scale_3d")
+			_min_scale = minf(MEDIUM_MIN_SCALE, _max_scale)
+		_:
+			_max_scale = Config.f("quality.high_scale_3d")
+			_min_scale = minf(HIGH_MIN_SCALE, _max_scale)
+	_scale = clampf(_scale, _min_scale, _max_scale)
 
 
 func _process(delta: float) -> void:
 	if not _enabled:
 		return
 	if not bool(Game.settings.get("dyn_res", true)):
-		if _scale < 1.0:
-			_scale = 1.0
+		if absf(_scale - _max_scale) > 0.001:
+			_scale = _max_scale
 			_apply()
 		return
 	_acc += delta
-	if _acc < 1.5:
+	if _acc < SAMPLE_INTERVAL:
 		return
 	_acc = 0.0
 	var fps: float = Engine.get_frames_per_second()
 	var cap: float = float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
-	var want: float = minf(TARGET_FPS, cap * 0.85)
+	var target: float = minf(TARGET_FPS, cap * 0.85)
 	var old: float = _scale
-	if fps < want:
-		_scale = maxf(_scale - 0.08, MIN_SCALE)
-	elif fps > want + 8.0:
-		_scale = minf(_scale + 0.04, MAX_SCALE)
+	if fps < target - 2.0:
+		_scale = maxf(_scale - DOWN_STEP, _min_scale)
+	elif fps > target + RECOVERY_MARGIN:
+		_scale = minf(_scale + UP_STEP, _max_scale)
 	if absf(_scale - old) > 0.001:
 		_apply()
 

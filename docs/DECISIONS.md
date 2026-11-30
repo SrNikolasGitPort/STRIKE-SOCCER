@@ -36,6 +36,11 @@ Quando houver `.glb` final de um personagem, basta colocá-lo em `game/assets/mo
 **D9. CI.**
 `lint.yml` valida dados e sintaxe (gdparse). `build.yml` baixa o Godot e os templates oficiais, configura SDK/JDK do Android e exporta Windows e APK debug (com keystore de debug gerada na hora). `release.yml` roda em tags `v*` e gera também o APK release assinado se os Secrets existirem.
 
+## 2026-11-30 (otimização mobile)
+
+**D10. Resolução dinâmica limitada pela qualidade escolhida.**
+O governador de desempenho ajusta apenas a escala de renderização 3D, sem reduzir a resolução da interface. A escala inicial respeita Baixa/Média/Alta; sob carga, ela cai em passos pequenos e recupera mais lentamente para evitar oscilações. A opção pode ser desativada nas configurações. Os limites devem ser validados em aparelhos Android reais antes de definir valores finais.
+
 ## Pendências de decisão
 
 - Raridade do **Hiori** (hoje Épico/provisório).
