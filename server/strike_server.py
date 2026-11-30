@@ -17,6 +17,7 @@ Endpoints (JSON):
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import secrets
@@ -34,10 +35,24 @@ USER_RE = re.compile(r"^[a-z0-9_]{3,16}$")
 ROOM_CODE_RE = re.compile(r"^[A-Z0-9]{5}-[A-Z0-9]{5}$")
 FAIL_LIMIT = 8
 FAIL_WINDOW = 300
+ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 _lock = threading.Lock()
 _rooms = {}
 _fails = {}   # ip -> [timestamps]
+
+
+def decode_room_ip(code):
+    """Mesma codificação do cliente (net.gd): 10 símbolos de 5 bits = IPv4(32) + porta(16)."""
+    c = code.replace("-", "")
+    v = 0
+    for ch in c:
+        i = ROOM_ALPHABET.find(ch)
+        if i < 0:
+            return None
+        v = (v << 5) | i
+    ip32 = (v >> 16) & 0xFFFFFFFF
+    return "%d.%d.%d.%d" % ((ip32 >> 24) & 255, (ip32 >> 16) & 255, (ip32 >> 8) & 255, ip32 & 255)
 
 
 class Store:
@@ -59,10 +74,11 @@ class Store:
 
     def register(self, user, pw, name):
         salt = secrets.token_bytes(16)
+        digest = self._hash(pw, salt)   # PBKDF2 fora do lock (é lento)
         try:
             with _lock:
                 self.db.execute("INSERT INTO users(user,name,salt,hash,created) VALUES(?,?,?,?,?)",
-                                (user, name, salt, self._hash(pw, salt), int(time.time())))
+                                (user, name, salt, digest, int(time.time())))
                 self.db.commit()
             return True
         except sqlite3.IntegrityError:
@@ -82,6 +98,9 @@ class Store:
             self.db.execute("DELETE FROM tokens WHERE expires<?", (int(time.time()),))
             self.db.execute("INSERT INTO tokens(th,user,expires) VALUES(?,?,?)",
                             (hashlib.sha256(tok.encode()).hexdigest(), user, int(time.time()) + TOKEN_TTL))
+            # no máximo 5 sessões por usuário (apaga as mais antigas)
+            self.db.execute("DELETE FROM tokens WHERE user=? AND th NOT IN "
+                            "(SELECT th FROM tokens WHERE user=? ORDER BY expires DESC LIMIT 5)", (user, user))
             self.db.commit()
         return tok
 
@@ -117,7 +136,7 @@ def sanitize_save(d):
     out = {}
     for k in ("coins", "xp"):
         v = d.get(k)
-        if isinstance(v, (int, float)):
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
             out[k] = max(0, min(int(v), 10_000_000))
     for k in ("unlocked", "qp", "qd", "career", "custom", "profile"):
         v = d.get(k)
@@ -135,6 +154,7 @@ def sanitize_save(d):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "StrikeSoccer/1.0"
+    timeout = 10   # corta conexões lentas (slow-loris)
 
     def log_message(self, fmt, *args):
         if os.environ.get("STRIKE_QUIET") != "1":
@@ -142,8 +162,16 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- util
     def _ip(self):
-        fwd = self.headers.get("X-Forwarded-For", "")
-        return fwd.split(",")[0].strip() if fwd else self.client_address[0]
+        # Atrás de proxy (Fly/Render/Caddy) defina TRUST_PROXY=1; senão o cabeçalho é ignorado
+        # (qualquer cliente poderia forjá-lo e burlar o limite de tentativas).
+        if os.environ.get("TRUST_PROXY") == "1":
+            fly = self.headers.get("Fly-Client-IP", "")
+            if fly:
+                return fly.strip()
+            fwd = self.headers.get("X-Forwarded-For", "")
+            if fwd:
+                return fwd.split(",")[0].strip()
+        return self.client_address[0]
 
     def _send(self, code, obj):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -165,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
             return None
         try:
             d = json.loads(self.rfile.read(n).decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             return None
         return d if isinstance(d, dict) else None
 
@@ -176,8 +204,15 @@ class Handler(BaseHTTPRequestHandler):
     def _limited(self):
         now = time.time()
         with _lock:
-            lst = [t for t in _fails.get(self._ip(), []) if now - t < FAIL_WINDOW]
-            _fails[self._ip()] = lst
+            ip = self._ip()
+            lst = [t for t in _fails.get(ip, []) if now - t < FAIL_WINDOW]
+            if lst:
+                _fails[ip] = lst
+            else:
+                _fails.pop(ip, None)
+            if len(_fails) > 5000:   # nunca cresce sem limite
+                for k in [k for k, v in _fails.items() if not v or now - v[-1] > FAIL_WINDOW]:
+                    del _fails[k]
             return len(lst) >= FAIL_LIMIT
 
     def _fail(self):
@@ -231,6 +266,7 @@ class Handler(BaseHTTPRequestHandler):
             if not STORE.register(user, pw, name):
                 self._fail()
                 return self._send(409, {"error": "taken"})
+            self._fail()   # cada cadastro conta no limite por IP (impede criar contas em massa)
             return self._send(200, {"token": STORE.new_token(user), "user": user, "name": name, "save": {}, "updated": 0})
         if path == "/login":
             if self._limited():
@@ -256,26 +292,37 @@ class Handler(BaseHTTPRequestHandler):
             code = str(d.get("code", "")).upper()
             if not ROOM_CODE_RE.match(code):
                 return self._send(400, {"error": "bad_code"})
+            # o código embute IP:porta do host; só aceita se for o IP de quem está registrando
+            # (impede listar sala apontando para o endereço de outra pessoa)
+            if decode_room_ip(code) != self._ip() and os.environ.get("ROOMS_ANY_IP") != "1":
+                return self._send(403, {"error": "ip_mismatch"})
+            try:
+                size = max(1, min(int(d.get("size", 2)), 4))
+                players = max(1, min(int(d.get("players", 1)), 8))
+            except (TypeError, ValueError):
+                return self._send(400, {"error": "bad_room"})
             with _lock:
                 now = time.time()
                 for k in [k for k, v in _rooms.items() if now - v["seen"] > ROOM_TTL]:
                     del _rooms[k]
-                if code not in _rooms and len(_rooms) >= MAX_ROOMS:
+                mine = sum(1 for v in _rooms.values() if v["owner"] == self._ip() and v["code"] != code)
+                if (code not in _rooms and len(_rooms) >= MAX_ROOMS) or mine >= 3:
                     return self._send(503, {"error": "full"})
                 friends = d.get("friends", [])
-                _rooms[code] = {"name": str(d.get("name", "Sala"))[:24], "code": code,
-                                "size": max(1, min(int(d.get("size", 2) or 2), 4)),
-                                "players": max(1, min(int(d.get("players", 1) or 1), 8)),
+                _rooms[code] = {"name": str(d.get("name", "Sala"))[:24], "code": code, "size": size, "players": players,
                                 "host": str(d.get("host", "?"))[:16],
                                 "friends": [str(f)[:9] for f in friends[:8]] if isinstance(friends, list) else [],
-                                "seen": now}
+                                "seen": now, "owner": self._ip()}
             return self._send(200, {"ok": True})
         self._send(404, {"error": "not_found"})
 
     def do_DELETE(self):
         if self.path.startswith("/rooms/"):
+            code = self.path[7:].upper()
             with _lock:
-                _rooms.pop(self.path[7:].upper(), None)
+                r = _rooms.get(code)
+                if r is not None and (r["owner"] == self._ip() or os.environ.get("ROOMS_ANY_IP") == "1"):
+                    del _rooms[code]
             return self._send(200, {"ok": True})
         self._send(404, {"error": "not_found"})
 
@@ -283,7 +330,7 @@ class Handler(BaseHTTPRequestHandler):
     def _room_list():
         now = time.time()
         with _lock:
-            return [{k: v for k, v in r.items() if k != "seen"} for r in _rooms.values() if now - r["seen"] <= ROOM_TTL]
+            return [{k: v for k, v in r.items() if k not in ("seen", "owner")} for r in _rooms.values() if now - r["seen"] <= ROOM_TTL]
 
 
 def make_server(port, data_dir):

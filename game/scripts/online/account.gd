@@ -65,6 +65,9 @@ func _auth(path: String, body: Dictionary) -> void:
 	if not has_server():
 		finished.emit(false, Game.t("Nenhum servidor configurado. Cole o endereço do servidor abaixo.", "No server configured. Paste the server address below."))
 		return
+	if not _url_is_safe(base_url()):
+		finished.emit(false, Game.t("Use um endereço https:// (a senha não deve viajar sem criptografia).", "Use an https:// address (the password must not travel unencrypted)."))
+		return
 	_busy = true
 	var h: HTTPRequest = HTTPRequest.new()
 	h.timeout = 10.0
@@ -75,6 +78,16 @@ func _auth(path: String, body: Dictionary) -> void:
 		_busy = false
 		h.queue_free()
 		finished.emit(false, Game.t("Endereço do servidor inválido.", "Invalid server address."))
+
+
+## https sempre; http só para teste local (localhost / rede privada).
+func _url_is_safe(u: String) -> bool:
+	if u.begins_with("https://"):
+		return true
+	if not u.begins_with("http://"):
+		return false
+	var host: String = u.substr(7).split("/")[0].split(":")[0]
+	return host == "localhost" or host.begins_with("127.") or host.begins_with("192.168.") or host.begins_with("10.") or host.begins_with("172.")
 
 
 func _on_auth_done(result: int, code: int, _hd: PackedStringArray, body: PackedByteArray, h: HTTPRequest, path: String) -> void:

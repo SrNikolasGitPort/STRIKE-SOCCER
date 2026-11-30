@@ -11,6 +11,7 @@ primary_region = "gru"
 [env]
   PORT = "8080"
   DATA_DIR = "/data"
+  TRUST_PROXY = "1"
 
 [mounts]
   source = "strike_data"

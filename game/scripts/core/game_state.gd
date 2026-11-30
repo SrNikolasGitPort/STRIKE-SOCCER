@@ -386,6 +386,10 @@ func import_cloud(d: Dictionary) -> void:
 		friends = d["friends"]
 	if d.get("history") is Array:
 		history = d["history"]
+	if d.get("custom") is Dictionary:
+		d["custom"] = sanitize_custom(d["custom"])   # vem da nuvem: não confiável
+		for k: String in custom.keys():
+			custom[k] = ""
 	for pair: Array in [["career", career], ["profile", profile], ["custom", custom]]:
 		if d.get(String(pair[0])) is Dictionary:
 			for k: Variant in (d[String(pair[0])] as Dictionary):

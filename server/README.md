@@ -21,3 +21,9 @@ Sem disco persistente as contas somem a cada reinício. Opções: **Fly.io** (`s
   aberta (UPnP automático ou encaminhamento manual da UDP 24565). Celular em dados móveis (CGNAT)
   normalmente não consegue hospedar; jogar como convidado de um PC/rede aberta funciona.
 - Progresso é "o último que salvou vence" (sem merge entre dois aparelhos ao mesmo tempo).
+
+## Variáveis
+- `PORT` (8080), `DATA_DIR` (./data).
+- `TRUST_PROXY=1`: use quando houver proxy na frente (Fly/Render/Caddy) para o servidor enxergar o IP real
+  do cliente. É necessário: salas públicas só são aceitas se o IP embutido no código for o de quem registra.
+- Limites: 8 tentativas de login/cadastro por IP a cada 5 min, 3 salas por IP, 5 sessões por conta.

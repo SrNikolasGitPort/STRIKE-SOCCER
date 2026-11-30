@@ -17,6 +17,22 @@ port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = f"http://127.0.0.1:{port}"
 fails = 0
+A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def enc(ip, port):
+    v = 0
+    for p in ip.split("."):
+        v = (v << 8) | int(p)
+    v = (v << 16) | port
+    out = ""
+    for _ in range(10):
+        out = A[v & 31] + out
+        v >>= 5
+    return out[:5] + "-" + out[5:]
+
+
+ROOM = enc("127.0.0.1", 24565)
 
 
 def call(method, path, body=None, token=None):
@@ -69,15 +85,22 @@ c, r = call("GET", "/me", None, tok)
 check(r["save"]["coins"] == 10_000_000, "moedas limitadas")
 c, r = call("GET", "/profile/naoexiste")
 check(c == 404, "perfil inexistente 404")
-c, r = call("POST", "/rooms", {"name": "Sala X", "code": "ABCDE-23456", "size": 2, "players": 1, "host": "Teste", "friends": []})
+c, r = call("POST", "/rooms", {"name": "Sala X", "code": ROOM, "size": 2, "players": 1, "host": "Teste", "friends": []})
 check(c == 200, "registrar sala")
+c, r = call("POST", "/rooms", {"name": "Falsa", "code": enc("8.8.8.8", 24565), "size": 2})
+check(c == 403, "sala apontando para IP de outra pessoa recusada")
+c, r = call("POST", "/rooms", {"name": "x", "code": ROOM, "size": "abc"})
+check(c == 400, "tamanho inválido não derruba o servidor")
+c, r = call("POST", "/save", {"save": {"coins": float("nan")}}, tok)
+check(c == 200, "NaN em moedas não derruba o servidor")
 c, r = call("POST", "/rooms", {"code": "invalido"})
 check(c == 400, "código de sala inválido recusado")
 c, r = call("GET", "/rooms")
-check(c == 200 and len(r) == 1 and r[0]["code"] == "ABCDE-23456" and "seen" not in r[0], "listar salas")
-c, r = call("DELETE", "/rooms/ABCDE-23456")
+check(c == 200 and len(r) == 1 and r[0]["code"] == ROOM and "seen" not in r[0], "listar salas")
+c, r = call("DELETE", "/rooms/" + ROOM)
 c, r = call("GET", "/rooms")
 check(r == [], "remover sala")
+S._fails.clear()
 for _ in range(S.FAIL_LIMIT + 1):
     c, r = call("POST", "/login", {"user": "teste_01", "pass": "x"})
 check(c == 429, "bloqueio após muitas tentativas")

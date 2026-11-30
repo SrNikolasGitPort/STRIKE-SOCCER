@@ -165,7 +165,8 @@ func _build_account() -> void:
 	_url_edit.text = String(Game.settings.get("server_url", ""))
 	_url_edit.custom_minimum_size = Vector2(380, 40)
 	_url_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_url_edit.text_changed.connect(_on_url_changed)
+	_url_edit.text_submitted.connect(_on_url_changed)
+	_url_edit.focus_exited.connect(func() -> void: _on_url_changed(_url_edit.text))
 	sr.add_child(_url_edit)
 	v.add_child(Kit.button(Game.t("Meu perfil / Personalizar", "My profile / Customize"), _on_profile, Vector2(300, 46), 18))
 	v.add_child(Kit.label(Game.t("Seu código de amigo: ", "Your friend code: ") + Net.friend_code(), 18, Color(0.7, 0.9, 1.0)))

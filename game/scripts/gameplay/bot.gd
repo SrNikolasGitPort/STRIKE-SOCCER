@@ -20,6 +20,8 @@ var _pred_t: float = 0.0
 var _pred_age: float = 0.0
 var _aim_err: float = INF
 var _react_left: float = 0.0
+var _in_reach: bool = false
+var _catch_ok: bool = false
 
 
 func _physics_process(delta: float) -> void:
@@ -227,7 +229,7 @@ func _keeper(delta: float) -> void:
 		elif _aim_err == INF:
 			# erro de leitura sorteado uma vez por chute: chute forte é mais difícil de ler
 			var spd_shot: float = bv.length()
-			_aim_err = randf_range(-1.0, 1.0) * (0.3 + 0.022 * spd_shot) * (1.25 - difficulty * 0.5)
+			_aim_err = randf_range(-1.0, 1.0) * (0.5 + 0.03 * spd_shot) * (1.3 - difficulty * 0.5)
 			_react_left = Config.f("keeper.reaction_s") + (1.0 - difficulty) * 0.2
 	if not _pred.is_empty():
 		_pred_age += delta
@@ -288,17 +290,22 @@ func _keeper(delta: float) -> void:
 	# defesa: segura ou espalma
 	var to_ball: Vector3 = bpos - pp
 	var flat: float = Vector2(to_ball.x, to_ball.z).length()
+	if flat > Config.f("keeper.reach") + 0.8:
+		_in_reach = false
 	if flat < Config.f("keeper.reach") and bpos.y < 2.6 and not _ball_is_ours(ball, team) and float(p.get("stun_t")) <= 0.0:
 		var sp: float = bv.length()
 		var p_catch: float = clampf(0.93 - sp * 0.02, 0.3, 0.9)   # bola mais rápida = mais difícil segurar
-		if sp < Config.f("keeper.catch_speed") and randf() < p_catch:
+		if not _in_reach:
+			_in_reach = true
+			_catch_ok = randf() < p_catch   # sorteio uma vez por aproximação (não a cada quadro)
+		if sp < Config.f("keeper.catch_speed") and _catch_ok:
 			_hold_t = Config.f("keeper.hold_s")
 			var fx: Node = arena.get("fx")
 			if fx != null:
 				fx.call("ring", arena, pp, Color(1.0, 0.9, 0.3), 3.0, 0.4)
 			Sfx.play("impact_1", -6.0)
 			p.set("facing", Vector3(inward, 0.0, 0.0))
-		elif sp >= 3.0:
+		elif sp >= 3.0 and bv.x * inward < 0.0:
 			# espalma para o lado de fora (longe do centro do gol)
 			var side_dir: Vector3 = Vector3(0.0, 0.0, signf(bpos.z) if absf(bpos.z) > 0.3 else signf(to_ball.z + 0.001))
 			ball.linear_velocity = Vector3(inward * sp * 0.35, 3.0, 0.0) + side_dir * 6.0

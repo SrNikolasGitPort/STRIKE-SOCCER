@@ -37,6 +37,20 @@ func f(path: String) -> float:
 	return out
 
 
+## Altera um valor em tempo de execução (testes/ajustes) e invalida o cache.
+func set_value(path: String, value: Variant) -> void:
+	var parts: PackedStringArray = path.split(".")
+	var node: Variant = _gameplay
+	for i: int in range(parts.size() - 1):
+		if node is Dictionary and (node as Dictionary).has(parts[i]):
+			node = (node as Dictionary)[parts[i]]
+		else:
+			return
+	if node is Dictionary:
+		(node as Dictionary)[parts[parts.size() - 1]] = value
+		_cache.erase(path)
+
+
 func _lookup(path: String) -> Variant:
 	var node: Variant = _gameplay
 	for part: String in path.split("."):
