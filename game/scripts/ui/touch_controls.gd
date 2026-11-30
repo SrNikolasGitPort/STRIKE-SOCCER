@@ -11,6 +11,10 @@ var _shoot_y0: float = 0.0
 var _shoot_p0: Vector2 = Vector2.ZERO
 var _shoot_drag: Vector2 = Vector2.ZERO   # arrasto analógico do botão CHUTE (px)
 
+var _idle_t: float = 0.0
+var _redraw_t: float = 0.0
+var _last_view: Vector2 = Vector2.ZERO
+
 var _joy_id: int = -1
 var _joy_origin: Vector2 = Vector2.ZERO
 var _joy_pos: Vector2 = Vector2.ZERO
@@ -83,11 +87,28 @@ func _arc(radius: float, deg: float) -> Vector2:
 	return Vector2(cos(deg_to_rad(deg)), -sin(deg_to_rad(deg))) * radius
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not enabled:
 		return
-	_layout()
-	queue_redraw()
+	# Economia de CPU em celulares fracos: o layout só é recalculado de vez em quando e a tela
+	# de toque só redesenha todo quadro enquanto há dedo em algum controle (parado: ~8x/s).
+	_idle_t += delta
+	var view: Vector2 = get_viewport_rect().size
+	if view != _last_view or _idle_t >= 0.5:
+		_last_view = view
+		_layout()
+	var touched: bool = _joy_id != -1
+	if not touched:
+		for key: String in _buttons.keys():
+			if int((_buttons[key] as Dictionary)["finger"]) != -1:
+				touched = true
+				break
+	_redraw_t += delta
+	if touched or _redraw_t >= 0.12:
+		_redraw_t = 0.0
+		queue_redraw()
+	if _idle_t >= 0.5:
+		_idle_t = 0.0
 
 
 func _input(event: InputEvent) -> void:

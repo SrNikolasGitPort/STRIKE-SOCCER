@@ -61,7 +61,8 @@
     "range": 1.7,
     "min_power": 23.0,
     "max_power": 54.0,
-    "charge_time_s": 0.55,
+    "normal_mult": 0.76,
+    "charge_time_s": 0.68,
     "shot_loft": 0.12,
     "pass_speed": 20.0,
     "pass_loft": 0.04,
@@ -105,6 +106,10 @@
     "medium_scale_3d": 0.85,
     "high_scale_3d": 1.0,
     "auto_mobile_level": 1,
+    "shadow_size_low": 1024,
+    "shadow_size_mid": 1024,
+    "shadow_size_high": 2048,
+    "target_fps_mobile": 45.0,
     "auto_desktop_level": 2
   },
   "touch": {

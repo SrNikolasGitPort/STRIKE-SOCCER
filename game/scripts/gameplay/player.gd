@@ -306,7 +306,7 @@ func _mat(color: Color, tex_path: String = "") -> StandardMaterial3D:
 func _part(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3, scale_v: Vector3 = Vector3.ONE) -> MeshInstance3D:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = _mat(color)
+	mi.set_meta("col", color)   # cor guardada: _merge_parts funde as peças em 1 malha por junta
 	mi.position = pos
 	mi.scale = scale_v
 	parent.add_child(mi)
@@ -351,6 +351,87 @@ func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
 	p.position = pos
 	parent.add_child(p)
 	return p
+
+
+static var _vc_mat: StandardMaterial3D = null
+static var _blob_mesh: PlaneMesh = null
+
+
+## Sombra "blob" (só aparece na qualidade Baixa, quando a sombra real está desligada).
+func _build_blob() -> void:
+	if _blob_mesh == null:
+		_blob_mesh = PlaneMesh.new()
+		_blob_mesh.size = Vector2(1.5, 1.5)
+		var bm: StandardMaterial3D = StandardMaterial3D.new()
+		bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bm.albedo_color = Color(0.0, 0.0, 0.0, 0.55)
+		var gp: String = "res://assets/textures/vfx/glow.png"
+		if ResourceLoader.exists(gp):
+			bm.albedo_texture = load(gp)
+		_blob_mesh.material = bm
+	var blob: MeshInstance3D = MeshInstance3D.new()
+	blob.mesh = _blob_mesh
+	blob.position = Vector3(0.0, -Config.f("player.body_height") / 2.0 + 0.03, 0.0)
+	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	blob.visible = Config.quality_level == Config.Quality.LOW
+	blob.add_to_group("blob_shadow")
+	add_child(blob)
+
+
+## Junta todas as peças coloridas de uma junta (pivô) numa única malha com cor por vértice.
+## Antes: ~48 MeshInstance3D + 48 materiais por jogador; agora ~14 -> bem menos draw calls
+## (e menos passes de sombra), sem mudar o visual nem as animações (os pivôs continuam separados).
+func _merge_parts(node: Node3D) -> void:
+	var kids: Array[MeshInstance3D] = []
+	for c: Node in node.get_children():
+		if c is MeshInstance3D and c.has_meta("col") and c != _torso_mi:
+			kids.append(c as MeshInstance3D)
+	if kids.size() < 2:
+		return
+	var verts: PackedVector3Array = PackedVector3Array()
+	var norms: PackedVector3Array = PackedVector3Array()
+	var cols: PackedColorArray = PackedColorArray()
+	var idx: PackedInt32Array = PackedInt32Array()
+	for mi: MeshInstance3D in kids:
+		var arr: Array = mi.mesh.surface_get_arrays(0)
+		var pv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var pn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var pi: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var xf: Transform3D = mi.transform
+		var nb: Basis = xf.basis.inverse().transposed()
+		var col: Color = mi.get_meta("col")
+		var base: int = verts.size()
+		for i: int in range(pv.size()):
+			verts.append(xf * pv[i])
+			norms.append((nb * pn[i]).normalized())
+			cols.append(col)
+		if pi.is_empty():
+			for i: int in range(pv.size()):
+				idx.append(base + i)
+		else:
+			for i: int in range(pi.size()):
+				idx.append(base + pi[i])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var am: ArrayMesh = ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if _vc_mat == null:
+		_vc_mat = StandardMaterial3D.new()
+		_vc_mat.vertex_color_use_as_albedo = true
+		_vc_mat.vertex_color_is_srgb = true
+		_vc_mat.roughness = 0.8
+	am.surface_set_material(0, _vc_mat)
+	var merged: MeshInstance3D = MeshInstance3D.new()
+	merged.mesh = am
+	node.add_child(merged)
+	for mi2: MeshInstance3D in kids:
+		node.remove_child(mi2)
+		mi2.free()
 
 
 func _build_hair(head: Node3D, style: String, hair: Color, accent: Color, has_accent: bool) -> void:
@@ -473,6 +554,10 @@ func _build_model(visual: Dictionary) -> void:
 			_fore_l = fore
 		else:
 			_fore_r = fore
+
+	_build_blob()
+	for joint: Node3D in [_model, head, _leg_l, _leg_r, _shin_l, _shin_r, _arm_l, _arm_r, _fore_l, _fore_r]:
+		_merge_parts(joint)
 
 	var ring: MeshInstance3D = MeshInstance3D.new()
 	var torus: TorusMesh = TorusMesh.new()
@@ -840,7 +925,8 @@ func shot_loft() -> float:
 
 
 func shot_power(ch: float) -> float:
-	var power: float = lerpf(Config.f("kick.min_power"), Config.f("kick.max_power"), ch) * power_total()
+	# Chute normal: balanceado (normal_mult); as skills usam a potência base sem este redutor.
+	var power: float = lerpf(Config.f("kick.min_power"), Config.f("kick.max_power"), ch) * Config.f("kick.normal_mult") * power_total()
 	return power * lerpf(1.0, 0.86, in_elev)
 
 

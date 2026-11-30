@@ -305,10 +305,11 @@ func _on_volume(value: float, key: String) -> void:
 
 func _set_quality(level: int) -> void:
 	Game.settings["quality"] = level
+	Game.settings.erase("perf_level")   # escolha manual zera o piso aprendido pelo governador
 	if level >= 0:
 		Config.quality_level = level
 	else:
-		Config.quality_level = int(Config.f("quality.auto_mobile_level")) if OS.has_feature("mobile") else int(Config.f("quality.auto_desktop_level"))
+		Config.quality_level = Config.auto_level()
 	Game.save_game()
 
 

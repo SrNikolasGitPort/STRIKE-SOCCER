@@ -106,7 +106,14 @@ func simulate(pos: Vector3, vel: Vector3, spin_y: float, total_s: float, step: f
 	return {"pts": pts, "land": land, "gate": gate}
 
 
+var _tick: int = 0
+
+
 func _process(_delta: float) -> void:
+	# A simulação (dezenas de passos) roda a 30 Hz: quadros ímpares reaproveitam o desenho anterior.
+	_tick += 1
+	if _mm.visible_instance_count > 0 and (_tick & 1) == 1:
+		return
 	_mm.visible_instance_count = 0
 	_land.visible = false
 	_gate.visible = false

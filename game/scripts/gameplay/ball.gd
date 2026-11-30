@@ -119,7 +119,10 @@ func _update_trail() -> void:
 	if _fx_trail.emitting:
 		var base: Color = get_meta("trail_color", Color(1.0, 1.0, 1.0)) as Color
 		_fx_trail.color = Color(base.r, base.g, base.b, clampf(0.45 + sp / 40.0 + curved * 0.3, 0.0, 1.0))
-		_fx_trail.amount = int(32.0 + 48.0 * curved)
+		# mudar "amount" realoca o buffer de partículas: só troca entre 2 valores, nunca todo quadro
+		var want_amount: int = 64 if curved > 0.5 else 36
+		if _fx_trail.amount != want_amount:
+			_fx_trail.amount = want_amount
 
 
 var _blob: MeshInstance3D = null

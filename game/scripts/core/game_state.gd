@@ -82,6 +82,8 @@ func _ready() -> void:
 	var qlevel: int = int(settings.get("quality", -1))
 	if qlevel >= 0:
 		Config.quality_level = qlevel
+	else:
+		Config.quality_level = Config.auto_level(int(settings.get("perf_level", 9)))
 
 
 func _read_json(path: String) -> Dictionary:

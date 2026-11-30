@@ -379,7 +379,17 @@ func _apply_env_quality() -> void:
 	env.ssil_enabled = false
 	env.fog_enabled = mid
 	if sun != null:
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if high else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		if high:
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		else:
+			# Médio/Baixo: 1 passe de sombra só (cada split redesenha todos os jogadores de novo)
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+
+
+## Chamado pelo governador de FPS quando o aparelho não aguenta o nível atual.
+func set_quality_runtime(level: int) -> void:
+	Config.apply_quality(level, get_viewport(), sun)
+	_apply_env_quality()
 
 
 func _build_floodlights() -> void:
@@ -775,11 +785,12 @@ func _on_player_kick(_kind: String, _power: float, p: Node) -> void:
 	var t: int = int(p.get("team"))
 	var prev: Dictionary = _last_kick[t]
 	_last_kick[t] = {"idx": p.get("index"), "prev_idx": prev.get("idx", -1), "time": Time.get_ticks_msec(), "prev_time": prev.get("time", 0)}
-	if _kind == "shot" and _power > Config.f("kick.max_power") * 0.8:
+	var shot_max: float = Config.f("kick.max_power") * Config.f("kick.normal_mult")
+	if _kind == "shot" and _power > shot_max * 0.8:
 		rig.shake(0.15)
 	var snd: String = "kick_light"
 	if _kind == "shot":
-		snd = "kick_strong" if _power > Config.f("kick.max_power") * 0.7 else "kick_medium"
+		snd = "kick_strong" if _power > shot_max * 0.7 else "kick_medium"
 	elif _kind == "pass" or _kind == "lob":
 		snd = "pass"
 		if p == human:
