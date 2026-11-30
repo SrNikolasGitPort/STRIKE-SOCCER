@@ -263,14 +263,16 @@ func _run() -> void:
 	_check(steal_styles == 4, "estilo de cutscene de roubo por personagem (%d/4)" % steal_styles)
 	# cabeceio: bola na altura da cabeça, perto do jogador
 	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
-	ball_n.call("reset_to", Vector3(10.5, 1.9, 0.0))
-	await _wait_ball(ball_n, Vector3(10.5, 1.9, 0.0))
+	# Testa a zona de cabeceio sem aguardar a física: a bola poderia cair ou ser
+	# deslocada pelos bots durante a espera, tornando o resultado não determinístico.
 	(h as Node3D).global_position = Vector3(10.0, h_pos.y, 0.0)
-	var hb: Node = h.get("ball")
-	print("  dbg2: same=%s hb=%s hr=%s body_h=%s" % [str(hb == ball_n), str((hb as Node3D).global_position if hb != null else Vector3.ZERO), str(h.call("head_range")), "-"])
+	ball_n.global_position = Vector3(10.5, 1.9, 0.0)
+	ball_n.linear_velocity = Vector3.ZERO
+	ball_n.angular_velocity = Vector3.ZERO
 	_check(bool(h.call("head_range")), "bola alta ao alcance da cabeça permite cabeceio")
-	ball_n.call("reset_to", Vector3(10.5, 0.35, 0.0))
-	await _phys(3)
+	ball_n.global_position = Vector3(10.5, 0.35, 0.0)
+	ball_n.linear_velocity = Vector3.ZERO
+	ball_n.angular_velocity = Vector3.ZERO
 	_check(not bool(h.call("head_range")), "bola no chão não é cabeceio")
 	(h as Node3D).global_position = h_pos
 	h.set("_aim_analog", 0.0)
