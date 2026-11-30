@@ -103,6 +103,7 @@ var _fore_r: Node3D
 var _torso_mi: Node3D
 var _head_n: Node3D
 var _idle_t: float = 0.0
+var _dust_t: float = 0.0
 var _leg_l: Node3D
 var _leg_r: Node3D
 var _arm_l: Node3D
@@ -1316,6 +1317,13 @@ func _animate(delta: float) -> void:
 		_leg_r.rotation.x = 1.3 * (_kick_anim / KICK_ANIM_LEN)
 	elif charging:
 		_leg_r.rotation.x = -0.7 * charge
+	# poeira de corrida: pequenas nuvens de grama atrás do jogador em velocidade alta
+	_dust_t -= delta
+	if _dust_t <= 0.0 and is_on_floor() and Vector2(velocity.x, velocity.z).length() > 6.5 and arena != null and Config.quality_level >= 1:
+		_dust_t = 0.22
+		var fxd: Node = arena.get("fx")
+		if fxd != null:
+			fxd.call("burst", arena, global_position + Vector3(0.0, -0.8, 0.0) - Vector3(velocity.x, 0.0, velocity.z).normalized() * 0.4, Color(0.55, 0.7, 0.4), 3, 1.2, 0.3, 0.45, "smoke")
 	# --- articulações: joelhos, cotovelos, tronco, cabeça e respiração
 	_idle_t += delta
 	if _shin_l != null:

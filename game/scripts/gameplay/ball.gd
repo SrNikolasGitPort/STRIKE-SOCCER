@@ -21,6 +21,7 @@ func _ready() -> void:
 	linear_damp = Config.f("ball.linear_damp")
 	angular_damp = Config.f("ball.angular_damp")
 	continuous_cd = true
+	_build_blob()
 	can_sleep = false
 	collision_layer = 4
 	collision_mask = 1
@@ -121,11 +122,45 @@ func _update_trail() -> void:
 		_fx_trail.amount = int(32.0 + 48.0 * curved)
 
 
+var _blob: MeshInstance3D = null
+
+
+## Sombra "blob" sob a bola: leitura de altura mesmo com sombras desligadas (qualidade baixa).
+func _build_blob() -> void:
+	_blob = MeshInstance3D.new()
+	var q: QuadMesh = QuadMesh.new()
+	q.size = Vector2(1.0, 1.0)
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.0, 0.0, 0.0, 0.5)
+	var gp: String = "res://assets/textures/vfx/glow.png"
+	if ResourceLoader.exists(gp):
+		m.albedo_texture = load(gp)
+	q.material = m
+	_blob.mesh = q
+	_blob.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	_blob.top_level = true
+	_blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_blob)
+
+
+func _update_blob() -> void:
+	if _blob == null:
+		return
+	var h: float = maxf(global_position.y - _radius, 0.0)
+	var sc: float = clampf(0.9 / (1.0 + h * 0.35), 0.25, 0.9)
+	_blob.global_position = Vector3(global_position.x, 0.03, global_position.z)
+	_blob.scale = Vector3(sc, sc, sc)
+	(_blob.mesh as QuadMesh).material.set("albedo_color", Color(0.0, 0.0, 0.0, clampf(0.55 / (1.0 + h * 0.5), 0.1, 0.55)))
+
+
 func _physics_process(delta: float) -> void:
 	_update_trail()
 	# Efeito (Magnus simplificado): só o giro vertical (curva lateral) gera força.
 	var v: Vector3 = linear_velocity
 	var spin_y: float = angular_velocity.y
+	_update_blob()
 	var turn_ok: bool = true
 	if _kick_dir != Vector3.ZERO:
 		var vh: Vector3 = Vector3(v.x, 0.0, v.z)

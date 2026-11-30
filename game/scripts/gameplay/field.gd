@@ -5,8 +5,8 @@ extends Node3D
 
 signal goal_scored(scoring_team: int)
 
-const GRASS_A: Color = Color(0.13, 0.46, 0.17)
-const GRASS_B: Color = Color(0.11, 0.40, 0.15)
+const GRASS_A: Color = Color(0.16, 0.52, 0.19)
+const GRASS_B: Color = Color(0.10, 0.37, 0.13)
 const LINE_COLOR: Color = Color(0.96, 0.96, 0.96)
 const POST_COLOR: Color = Color(0.97, 0.97, 0.97)
 const OUTSIDE_COLOR: Color = Color(0.07, 0.09, 0.16)
@@ -104,6 +104,25 @@ func _build_ground() -> void:
 
 	# Chão escuro ao redor do estádio.
 	_box(self, Vector3(0.0, -0.3, 0.0), Vector3(total_x + 120.0, 0.1, total_z + 120.0), _mat(OUTSIDE_COLOR))
+
+
+var _crowd: Node3D = null
+var _cheer: float = 0.0
+var _cheer_t: float = 0.0
+
+
+## Torcida pula (gol!). Decai sozinha.
+func celebrate() -> void:
+	_cheer = 1.0
+
+
+func _process(delta: float) -> void:
+	if _crowd == null:
+		return
+	_cheer = maxf(_cheer - delta / 4.0, 0.0)
+	_cheer_t += delta * (6.0 + 6.0 * _cheer)
+	var amp: float = 0.03 + 0.28 * _cheer
+	_crowd.position.y = absf(sin(_cheer_t)) * amp
 
 
 func _line(center: Vector3, size: Vector3) -> void:
@@ -334,6 +353,7 @@ func _build_scenery() -> void:
 	crowd.material_override = cm
 	crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(crowd)
+	_crowd = crowd
 	# Refletores nos cantos.
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:

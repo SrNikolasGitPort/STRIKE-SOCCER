@@ -5,6 +5,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## 1.0.0-beta (tag única)
 
 ### Ajustes pós-beta
+- Melhoria geral: gramado com listras mais marcadas, torcida que pula no gol, confete colorido, sombra blob sob a bola (altura legível mesmo em qualidade baixa) e poeira de grama ao correr.
 - Chute analógico: arraste o botão CHUTE (lado = direção até ±50°, cima = altura) com seta de mira; no PC, X/C e F/Z.
 - Chutes e passes bem mais rápidos (menos arrasto, carga mais curta).
 - Removida a prévia azul do chute (ficou só na Metavisão); cotovelo do avatar corrigido (braço não fica mais torto).

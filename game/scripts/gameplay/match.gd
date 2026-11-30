@@ -822,6 +822,10 @@ func _on_goal_scored(scoring_team: int) -> void:
 	Sfx.play("net")
 	fx.call("flash", Color(1, 1, 1), 0.5, 0.6)
 	fx.call("burst", self, ball.global_position, Color(1.0, 0.85, 0.3), 60, 12.0, 0.9, 1.2, "star")
+	field.call("celebrate")
+	# confete colorido sobre o gol
+	for cc: Color in [Color(1.0, 0.3, 0.7), Color(0.3, 0.9, 1.0), Color(1.0, 0.9, 0.3), Color(0.5, 1.0, 0.5)]:
+		fx.call("burst", self, ball.global_position + Vector3(0.0, 3.0, 0.0), cc, 28, 9.0, 0.5, 1.6, "star")
 	var scorer_team: int = int(ball.get_meta("last_team", -1))
 	var scorer_char: String = String(ball.get_meta("last_char", ""))
 	var scorer_idx: int = int(ball.get_meta("last_player", -1))
