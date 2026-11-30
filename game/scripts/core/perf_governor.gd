@@ -18,7 +18,6 @@ var _max_scale: float = 1.0
 var _min_scale: float = MEDIUM_MIN_SCALE
 var _enabled: bool = true
 var _last_quality: int = -1
-var _last_quality: int = -1
 
 
 func _ready() -> void:
@@ -47,10 +46,6 @@ func _configure_quality_limits() -> void:
 func _process(delta: float) -> void:
 	if not _enabled:
 		return
-	if Config.quality_level != _last_quality:
-		_configure_quality_limits()
-		_last_quality = Config.quality_level
-		_apply()
 	if Config.quality_level != _last_quality:
 		_configure_quality_limits()
 		_last_quality = Config.quality_level
