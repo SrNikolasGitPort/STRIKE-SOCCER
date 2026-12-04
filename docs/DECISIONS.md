@@ -30,8 +30,8 @@ O time 0 ataca em +X, o time 1 em -X. A câmera olha para +X, então "frente" = 
 **D7. Física da bola em RigidBody3D com ajustes manuais.**
 Quique, atrito e arrasto vêm do `PhysicsMaterial`; o efeito (Magnus) é uma força aplicada só com o giro vertical. A condução de bola é um "puxão" suave em direção a um ponto à frente dos pés (não é colisão perfeita), para dar sensação de controle em tela de toque. No online (M5) esta simulação roda só no servidor.
 
-**D8. Fluxo de troca de modelos 3D.**
-Quando houver `.glb` final de um personagem, basta colocá-lo em `game/assets/models/<id>.glb` e referenciá-lo na ficha. O `player.gd` usa o modelo procedural enquanto o campo `model` estiver vazio (a ser implementado no M4).
+**D8. Fluxo de troca de modelos 3D (Tripo/GLB).**
+O visual do jogador pode ser um GLB opcional em `game/assets/models/players/<id>.glb`, mantendo o `CharacterBody3D`, collider, física, habilidades e rede no `player.gd`. O carregador tenta o GLB e usa automaticamente o modelo procedural se o arquivo não existir ou for incompatível. A ficha pode sobrescrever `visual.model_path` e ajustar `model_scale`, `model_offset_y`, `model_yaw_deg` e `model_animations`. O pipeline e os critérios de importação estão em `docs/TRIPO_3D_PIPELINE.md`.
 
 **D9. CI.**
 `lint.yml` valida dados e sintaxe (gdparse). `build.yml` baixa o Godot e os templates oficiais, configura SDK/JDK do Android e exporta Windows e APK debug (com keystore de debug gerada na hora). `release.yml` roda em tags `v*` e gera também o APK release assinado se os Secrets existirem.
