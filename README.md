@@ -47,6 +47,7 @@ Ou baixe os builds prontos na aba **Actions** (artefatos) ou em **Releases**.
 
 ```
 game/        projeto Godot (scenes, scripts, data, assets)
+docs/TRIPO_3D_PIPELINE.md  fluxo de modelos 3D com Tripo, rig e animações GLB
 docs/        SETUP, DECISIONS, ROADMAP, SKILLS_RESEARCH, TESTING
 tools/       scripts utilitários (validate_data.py)
 server/      servidor dedicado (M5)
