@@ -96,6 +96,12 @@ var _anim_time: float = 0.0
 var _tackle_cd: float = 0.0
 var _gcd: float = 0.0
 var _model: Node3D
+var _external_model: Node3D = null
+var _external_anim: AnimationPlayer = null
+var _external_anim_map: Dictionary = {}
+var _external_base_y: float = 0.0
+var _external_idle_t: float = 0.0
+var _external_anim_state: String = ""
 var _shin_l: Node3D
 var _shin_r: Node3D
 var _fore_l: Node3D
@@ -483,6 +489,12 @@ func _build_hair(head: Node3D, style: String, hair: Color, accent: Color, has_ac
 func _build_model(visual: Dictionary) -> void:
 	if _model != null:
 		_model.queue_free()
+	_external_model = null
+	_external_anim = null
+	_external_anim_map.clear()
+	_external_anim_state = ""
+	if _try_build_tripo_model(visual):
+		return
 	var kit: Dictionary = visual.get("kit", {})
 	var main: Color = Color(String(kit.get("main", "#2F80ED")))
 	var shorts: Color = Color(String(kit.get("shorts", "#0B1226")))
@@ -597,6 +609,163 @@ func _build_model(visual: Dictionary) -> void:
 	label.position = Vector3(0.0, 2.55, 0.0)
 	add_child(label)
 	_label = label
+
+
+## Carrega um personagem Tripo exportado como GLB. Se o asset não existir ou for
+## incompatível, retorna false e _build_model mantém o personagem procedural original.
+func _try_build_tripo_model(visual: Dictionary) -> bool:
+	var model_path: String = String(visual.get("model_path", ""))
+	if model_path.is_empty():
+		model_path = "res://assets/models/players/%s.glb" % char_id
+	if not model_path.begins_with("res://assets/models/players/") or not model_path.to_lower().ends_with(".glb"):
+		push_warning("Modelo Tripo ignorado: model_path fora de assets/models/players ou não é GLB: " + model_path)
+		return false
+	if not ResourceLoader.exists(model_path):
+		return false
+	var packed: PackedScene = ResourceLoader.load(model_path) as PackedScene
+	if packed == null:
+		push_warning("Modelo Tripo não pôde ser importado como PackedScene: " + model_path)
+		return false
+	var instance: Node = packed.instantiate()
+	if not (instance is Node3D):
+		instance.queue_free()
+		push_warning("A raiz do modelo Tripo precisa ser Node3D: " + model_path)
+		return false
+
+	_model = Node3D.new()
+	_model.name = "PlayerVisualRoot"
+	_model.position = Vector3(0.0, -Config.f("player.body_height") / 2.0, 0.0)
+	if char_id.ends_with("_goat"):
+		_model.scale = Vector3(1.12, 1.12, 1.12)
+	add_child(_model)
+
+	var holder: Node3D = Node3D.new()
+	holder.name = "TripoModel"
+	holder.scale = Vector3.ONE * clampf(float(visual.get("model_scale", 1.0)), 0.05, 5.0)
+	holder.position.y = float(visual.get("model_offset_y", 0.0))
+	holder.rotation.y = deg_to_rad(float(visual.get("model_yaw_deg", 0.0)))
+	_model.add_child(holder)
+	holder.add_child(instance)
+	_external_model = instance as Node3D
+	_external_base_y = _model.position.y
+	var anim_map: Variant = visual.get("model_animations", {})
+	_external_anim_map = anim_map if anim_map is Dictionary else {}
+	_external_anim = _find_animation_player(_external_model)
+
+	# O modelo é visual; colisão, nome, equipes, bola e lógica continuam no Player original.
+	_build_blob()
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	var torus: TorusMesh = TorusMesh.new()
+	torus.inner_radius = 0.62
+	torus.outer_radius = 0.72
+	torus.rings = 24
+	torus.ring_segments = 4
+	ring.mesh = torus
+	var team_col: Color = Color(0.3, 0.7, 1.0) if team == 0 else Color(1.0, 0.35, 0.35)
+	var ring_mat: StandardMaterial3D = StandardMaterial3D.new()
+	ring_mat.albedo_color = team_col
+	ring_mat.emission_enabled = true
+	ring_mat.emission = team_col
+	ring_mat.emission_energy_multiplier = 1.6
+	ring.material_override = ring_mat
+	ring.scale = Vector3(1.0, 0.05, 1.0)
+	ring.position = Vector3(0.0, 0.03, 0.0)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_model.add_child(ring)
+
+	var label: Label3D = Label3D.new()
+	label.text = ("▼ " if is_human else "") + display_name
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.pixel_size = 0.006
+	label.font_size = 40
+	label.outline_size = 12
+	label.modulate = Color.WHITE if is_human else team_col.lerp(Color.WHITE, 0.4)
+	label.position = Vector3(0.0, 2.55, 0.0)
+	add_child(label)
+	_label = label
+	return true
+
+
+func _find_animation_player(root_node: Node) -> AnimationPlayer:
+	if root_node is AnimationPlayer:
+		return root_node as AnimationPlayer
+	for child: Node in root_node.get_children():
+		var found: AnimationPlayer = _find_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+
+func _play_external_animation(state_name: String) -> void:
+	if _external_anim == null:
+		return
+	var clip: String = String(_external_anim_map.get(state_name, ""))
+	if clip != "" and not _external_anim.has_animation(clip):
+		clip = ""
+	if clip.is_empty():
+		var aliases: Dictionary = {
+			"idle": ["idle", "standing", "breathing"],
+			"run": ["run", "jog", "running", "walk"],
+			"sprint": ["sprint", "run_fast", "running_fast", "run"],
+			"kick": ["kick", "shoot", "shot"],
+			"charge": ["charge", "aim", "idle", "standing"],
+			"jump": ["jump", "header", "air"],
+			"slide": ["slide", "tackle", "fall", "hit"]
+		}
+		var candidates: Array = aliases.get(state_name, ["idle", "standing"])
+		for candidate: String in candidates:
+			for animation_name: StringName in _external_anim.get_animation_list():
+				if String(animation_name).to_lower() == candidate:
+					clip = String(animation_name)
+					break
+			if not clip.is_empty():
+				break
+	if clip.is_empty():
+		return
+	if _external_anim.current_animation != clip:
+		_external_anim.play(clip, 0.12)
+
+
+func _animate_external(delta: float) -> void:
+	var hspeed: float = Vector3(velocity.x, 0.0, velocity.z).length()
+	_external_idle_t += delta
+	var state_name: String = "idle"
+	if slide_t > 0.0 or fall_t > 0.0 or stun_t > 0.0:
+		state_name = "slide"
+	elif _kick_anim > 0.0:
+		state_name = "kick"
+	elif charging:
+		state_name = "charge"
+	elif not is_on_floor():
+		state_name = "jump"
+	elif hspeed > 0.2:
+		state_name = "sprint" if _sprinting else "run"
+	if state_name != _external_anim_state:
+		_play_external_animation(state_name)
+		_external_anim_state = state_name
+	if _external_anim == null:
+		var bob: float = 0.012 * sin(_external_idle_t * 2.6) if hspeed < 0.2 else 0.0
+		_model.position.y = _external_base_y + bob
+
+	# Mantém a poeira de corrida já usada pelo modelo procedural.
+	_dust_t -= delta
+	if _dust_t <= 0.0 and is_on_floor() and hspeed > 6.5 and arena != null and Config.quality_level >= 1:
+		_dust_t = 0.22
+		var fxd: Node = arena.get("fx")
+		if fxd != null:
+			fxd.call("burst", arena, global_position + Vector3(0.0, -0.8, 0.0) - Vector3(velocity.x, 0.0, velocity.z).normalized() * 0.4, Color(0.55, 0.7, 0.4), 3, 1.2, 0.3, 0.45, "smoke")
+
+	var tilt: float = 0.0
+	if slide_t > 0.0:
+		tilt = 1.15
+	elif fall_t > 0.0 or (puppet and stun_t > 0.5):
+		tilt = 1.45
+	elif recover_t > 0.0:
+		tilt = 0.45
+	_pose_t = maxf(_pose_t - delta, 0.0)
+	if _model != null and _pose_t <= 0.0:
+		_model.rotation.x = lerpf(_model.rotation.x, tilt, clampf(18.0 * delta, 0.0, 1.0))
 
 
 # -------------------------------------------------------------- entrada
@@ -1390,6 +1559,9 @@ func _update_intercept() -> void:
 
 # --------------------------------------------------------------- animação
 func _animate(delta: float) -> void:
+	if _external_model != null:
+		_animate_external(delta)
+		return
 	if _leg_l == null:
 		return
 	var hspeed: float = Vector3(velocity.x, 0.0, velocity.z).length()
