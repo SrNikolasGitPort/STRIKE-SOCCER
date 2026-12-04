@@ -715,7 +715,7 @@ func _play_external_animation(state_name: String) -> void:
 		}
 		var candidates: Array = aliases.get(state_name, ["idle", "standing"])
 		for candidate: String in candidates:
-			for animation_name: StringName in _external_anim.get_animation_list():
+			for animation_name: String in _external_anim.get_animation_list():
 				if String(animation_name).to_lower() == candidate:
 					clip = String(animation_name)
 					break
