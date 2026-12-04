@@ -45,5 +45,5 @@ jobs:
           body: |
             Build automática do **Strike Soccer** (fan game, sem fins lucrativos).
             - Windows: baixe o .zip e execute o .exe
-            - Android: baixe o .apk e instale (permita "fontes desconhecidas")
-            Veja o CHANGELOG.md para as novidades.
+            - Android: APK assinado de produção quando a keystore estiver configurada; sem keystore, o APK disponível é de debug/teste.
+            - Releases e tags anteriores são preservadas.\n            Veja o CHANGELOG.md para as novidades.
