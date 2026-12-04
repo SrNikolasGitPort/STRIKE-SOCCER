@@ -118,7 +118,7 @@ func apply_quality(level: int, viewport: Viewport, light: DirectionalLight3D) ->
 	if OS.has_feature("mobile"):
 		shadow_size = mini(shadow_size, 1024)
 	RenderingServer.directional_shadow_atlas_set_size(shadow_size, true)
-	var soft_quality: RenderingServer.ShadowQuality = RenderingServer.SHADOW_QUALITY_SOFT_LOW if level >= Quality.HIGH else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW
+	var soft_quality: int = RenderingServer.SHADOW_QUALITY_SOFT_LOW if level >= Quality.HIGH else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW
 	if OS.has_feature("mobile"):
 		soft_quality = RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW
 	RenderingServer.directional_soft_shadow_filter_set_quality(soft_quality)
