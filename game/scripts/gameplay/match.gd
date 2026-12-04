@@ -373,7 +373,7 @@ func _apply_env_quality() -> void:
 	env.glow_intensity = 0.7 if high else 0.5
 	env.glow_bloom = 0.18 if high else 0.08
 	env.glow_hdr_threshold = 0.9
-	env.ssao_enabled = high
+	env.ssao_enabled = high and not OS.has_feature("mobile")
 	env.ssao_radius = 1.6
 	env.ssao_intensity = 2.0
 	env.ssil_enabled = false
