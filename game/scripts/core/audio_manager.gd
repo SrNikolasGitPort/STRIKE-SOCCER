@@ -4,7 +4,8 @@ extends Node
 
 const SFX_DIR: String = "res://assets/audio/sfx/"
 const MUSIC_DIR: String = "res://assets/audio/music/"
-const POOL_SIZE: int = 24
+const POOL_SIZE_DESKTOP: int = 24
+const POOL_SIZE_MOBILE: int = 16
 
 var _cache: Dictionary = {}
 var _pool: Array[AudioStreamPlayer] = []
@@ -18,7 +19,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_bus("SFX")
 	_ensure_bus("Music")
-	for i: int in range(POOL_SIZE):
+	var pool_size: int = POOL_SIZE_MOBILE if OS.has_feature("mobile") else POOL_SIZE_DESKTOP
+	for i: int in range(pool_size):
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		p.bus = "SFX"
 		add_child(p)

@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Config": carrega os valores balanceáveis de res://data/config/*.json.
 ## Nenhum número mágico no código de gameplay: tudo vem daqui (Config.f("secao.chave")).
 
-const VERSION: String = "1.0.0-rc1"
+const VERSION: String = "1.0.0-rc2"
 const GAMEPLAY_PATH: String = "res://data/config/gameplay.json"
 const RARITIES_PATH: String = "res://data/config/rarities.json"
 const CHARACTERS_DIR: String = "res://data/characters/"
@@ -114,13 +114,18 @@ func apply_quality(level: int, viewport: Viewport, light: DirectionalLight3D) ->
 		shadow_size = int(f("quality.shadow_size_low"))
 	elif level == Quality.MEDIUM:
 		shadow_size = int(f("quality.shadow_size_mid"))
+	# Mesmo no preset Alto, celulares usam atlas limitado para evitar pressão de memória/GPU.
+	if OS.has_feature("mobile"):
+		shadow_size = mini(shadow_size, 1024)
 	RenderingServer.directional_shadow_atlas_set_size(shadow_size, true)
-	RenderingServer.directional_soft_shadow_filter_set_quality(
-		RenderingServer.SHADOW_QUALITY_SOFT_LOW if level >= Quality.HIGH else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+	var soft_quality: int = RenderingServer.SHADOW_QUALITY_SOFT_LOW if level >= Quality.HIGH else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW
+	if OS.has_feature("mobile"):
+		soft_quality = RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW
+	RenderingServer.directional_soft_shadow_filter_set_quality(soft_quality)
 	if light != null:
 		light.shadow_enabled = level >= Quality.MEDIUM
 		# sombra só no que a câmera enxerga: menos área = sombra nítida com atlas menor
-		light.directional_shadow_max_distance = 110.0 if level >= Quality.HIGH else 55.0
+		light.directional_shadow_max_distance = (65.0 if OS.has_feature("mobile") else 110.0) if level >= Quality.HIGH else 45.0
 	# Sem sombra real (Baixo), os jogadores ganham sombra "blob" barata para ler a posição.
 	if is_inside_tree():
 		get_tree().call_group("blob_shadow", "set_visible", level == Quality.LOW)

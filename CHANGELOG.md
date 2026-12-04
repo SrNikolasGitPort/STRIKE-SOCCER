@@ -55,6 +55,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Skills retrabalhadas e rebalanceadas.
 
 ## 1.0.0-rc2 (em andamento)
+
+### Otimização mobile e preparação de release
+- Reduzido o orçamento de partículas CPU por nível gráfico e limitado o número máximo por emissor para suavizar picos de habilidades simultâneas.
+- Reduzida a quantidade de sprites e a frequência de reconstrução dos raios de VFX em qualidade Baixa/Média.
+- Limitado o atlas de sombras a 1024 no mobile, com filtro de sombra econômico e distância menor.
+- SSAO desativado no mobile para evitar custo elevado de pós-processamento; glow e neblina continuam dependentes da qualidade.
+- Pool de efeitos de áudio ajustado para 16 vozes no mobile (24 no desktop).
+- Workflow de Release corrigido para preservar tags e Releases anteriores; APK sem keystore é identificado como build de debug/teste.
+- Versão de exportação atualizada para 1.0.0-rc2 (Android versionCode 2).
 - Balanceamento: médias por raridade normalizadas (raro 64, épico 70, lendário 75, mítico 80, World Class 86, Nel 88, GOAT 82) e limites nos parâmetros de skill.
 - TEMPORÁRIO: `dev.unlock_all` em gameplay.json libera todos os personagens, Nel e GOAT (e todas as skills de Despertar) para testes.
 - Cutscene de despertar: câmera cinemática orbitando o jogador, pose, anéis, letterbox, câmera lenta local (só offline).

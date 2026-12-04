@@ -92,15 +92,22 @@ func tex(rel: String) -> Texture2D:
 
 func _quality_scale() -> float:
 	match Config.quality_level:
-		Config.Quality.LOW: return 0.4
-		Config.Quality.MEDIUM: return 0.7
+		Config.Quality.LOW: return 0.35
+		Config.Quality.MEDIUM: return 0.65
 	return 1.0
+
+
+## Limite por emissor: evita picos de CPU quando várias skills explodem ao mesmo tempo.
+func _particle_budget(count: int) -> int:
+	var scaled: int = int(round(float(count) * _quality_scale()))
+	var cap: int = 18 if Config.quality_level == Config.Quality.LOW else (32 if Config.quality_level == Config.Quality.MEDIUM else 64)
+	return clampi(scaled, 4, cap)
 
 
 # --------------------------------------------------------------- 3D
 func _particles(parent: Node, pos: Vector3, color: Color, count: int, speed: float, size: float, life: float, sprite: String, gravity: float, one_shot: bool) -> CPUParticles3D:
 	var p: CPUParticles3D = CPUParticles3D.new()
-	p.amount = maxi(int(float(count) * _quality_scale()), 4)
+	p.amount = _particle_budget(count)
 	p.lifetime = life
 	p.one_shot = one_shot
 	p.explosiveness = 0.95 if one_shot else 0.0
