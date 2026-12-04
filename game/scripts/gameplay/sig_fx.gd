@@ -38,6 +38,13 @@ func _ready() -> void:
 		_build_sprites()
 
 
+func _quality_scale() -> float:
+	match Config.quality_level:
+		Config.Quality.LOW: return 0.4
+		Config.Quality.MEDIUM: return 0.7
+	return 1.0
+
+
 func _tex_load(name: String) -> Texture2D:
 	var path: String = "res://assets/textures/vfx/%s.png" % name
 	if ResourceLoader.exists(path):
@@ -47,7 +54,7 @@ func _tex_load(name: String) -> Texture2D:
 
 func _build_sprites() -> void:
 	_tex = _tex_load(String(cfg.get("tex", "glow")))
-	var count: int = int(round(float(cfg.get("count", 16)) * intensity))
+	var count: int = clampi(int(round(float(cfg.get("count", 16)) * intensity * _quality_scale())), 4, 48)
 	var size: float = float(cfg.get("size", 1.0))
 	var mix: bool = String(cfg.get("blend", "add")) == "mix"
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -174,16 +181,16 @@ func _process(p_delta: float) -> void:
 func _update_lightning(delta: float, env: float) -> void:
 	_bolt_timer -= delta
 	if _bolt_timer <= 0.0:
-		_bolt_timer = 0.07
+		_bolt_timer = 0.14 if Config.quality_level == Config.Quality.LOW else (0.10 if Config.quality_level == Config.Quality.MEDIUM else 0.07)
 		_bolts.clear()
-		var n: int = int(float(cfg.get("bolts", 3)) * intensity)
+		var n: int = clampi(int(round(float(cfg.get("bolts", 3)) * intensity * _quality_scale())), 1, 6)
 		var height: float = float(cfg.get("height", 15.0))
 		for i: int in range(maxi(n, 1)):
 			var ang: float = randf() * TAU
 			var off: float = randf_range(0.3, 3.2)
 			var top: Vector3 = _center + Vector3(cos(ang) * (off + 2.0), height, sin(ang) * (off + 2.0))
 			var bottom: Vector3 = _center + Vector3(cos(ang) * off * 0.6, 0.2, sin(ang) * off * 0.6)
-			_bolts.append(_jag(top, bottom, 12, 1.2))
+			_bolts.append(_jag(top, bottom, 8 if Config.quality_level == Config.Quality.LOW else 10, 1.2))
 	_bolt_mesh.clear_surfaces()
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	var fwd: Vector3 = -cam.global_transform.basis.z if cam != null else Vector3.FORWARD
