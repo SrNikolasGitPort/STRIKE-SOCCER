@@ -33,6 +33,7 @@ var hud: HudScript
 var touch: TouchScript
 var fx: FxScript
 var sun: DirectionalLight3D
+var rim_light: DirectionalLight3D
 var env: Environment
 var _goal_token: int = 0
 var _zones: Array = []
@@ -105,6 +106,42 @@ func _ready() -> void:
 	Sfx.music("match_theme")
 	Sfx.crowd(true)
 	_new_match()
+	_prewarm_effects()
+
+
+## Aquecimento de shaders/pipelines: a 1ª vez que cada efeito aparece o Vulkan compila o shader e a
+## tela "engasga" (pior em celular). Aqui os tipos de efeito aparecem 1x atrás de uma tela preta
+## curtinha, para o travamento acontecer antes da bola rolar.
+func _prewarm_effects() -> void:
+	if DisplayServer.get_name() == "headless" or fx == null:
+		return
+	var cover: CanvasLayer = CanvasLayer.new()
+	cover.layer = 90
+	var black: ColorRect = ColorRect.new()
+	black.color = Color.BLACK
+	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.add_child(black)
+	add_child(cover)
+	var at: Vector3 = Vector3(0.0, 1.2, 0.0)
+	var cc: Color = Color(0.4, 0.7, 1.0, 0.9)
+	fx.impact(self, at, cc, Vector3.RIGHT, 0.4)
+	fx.ring(self, at, cc, 2.0, 0.3)
+	for spr: String in ["glow", "star", "smoke"]:
+		fx.burst(self, at, cc, 8, 2.0, 0.4, 0.3, spr)
+	var sh: Shader = load("res://assets/shaders/omni_tiles.gdshader") as Shader
+	if sh != null:
+		var qm: QuadMesh = QuadMesh.new()
+		qm.size = Vector2(0.5, 0.5)
+		var sm: ShaderMaterial = ShaderMaterial.new()
+		sm.shader = sh
+		qm.material = sm
+		var qi: MeshInstance3D = MeshInstance3D.new()
+		qi.mesh = qm
+		qi.position = at
+		add_child(qi)
+		get_tree().create_timer(0.5).timeout.connect(qi.queue_free)
+	await get_tree().create_timer(0.35, true, false, true).timeout
+	cover.queue_free()
 
 
 func _finalize_setup() -> void:
@@ -354,7 +391,8 @@ func _build_environment() -> void:
 	sun.shadow_blur = 1.6
 	add_child(sun)
 	# luz de contorno fria vinda do lado oposto (recorte nos personagens)
-	var rim: DirectionalLight3D = DirectionalLight3D.new()
+	rim_light = DirectionalLight3D.new()
+	var rim: DirectionalLight3D = rim_light
 	rim.rotation_degrees = Vector3(-28.0, 145.0, 0.0)
 	rim.light_energy = 0.45
 	rim.light_color = Color(0.55, 0.7, 1.0)
@@ -369,6 +407,8 @@ func _apply_env_quality() -> void:
 		return
 	var high: bool = Config.quality_level >= 2
 	var mid: bool = Config.quality_level >= 1
+	if rim_light != null:
+		rim_light.visible = mid   # Baixo: 1 luz direcional só (menos custo por pixel)
 	env.glow_enabled = mid
 	env.glow_intensity = 0.7 if high else 0.5
 	env.glow_bloom = 0.18 if high else 0.08

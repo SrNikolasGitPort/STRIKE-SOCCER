@@ -5,6 +5,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ## 1.0.0-beta (tag única)
 
 ### Ajustes pós-beta
+- Contas: cadastro/login por usuário e senha (servidor próprio em `server/`), progresso salvo na nuvem (moedas, XP, personagens liberados, missões, carreira, perfil, visual); campo "Servidor" no menu Multiplayer. Google continua opcional.
+- Personalização completa: cores do uniforme/calção/cabelo/aura, tom de pele, chuteiras e 8 estilos de cabelo; agora os outros jogadores VEEM o seu visual e o seu nome + título nas salas online.
+- Salas públicas na internet: lista de salas no servidor com batida de coração (30 s); sala só aparece se for alcançável (UPnP) e o IP do código bate com o do host.
+- Goleiro mais inteligente (e balanceado): simula a trajetória da bola (gravidade, arrasto, efeito), fecha o ângulo em arco e sai no 1x1, tem tempo de reação e erro de leitura (chute forte é mais difícil de ler), defesa/espalme sorteados 1x por chute.
+- Chute normal nerfado (~24% menos potência, carga um pouco mais longa); skills e Despertar não mudam.
+- Otimização: modelos dos jogadores fundidos em ~14 malhas (antes ~48), cache de leitura de configuração, sombra de 1 passe, atlas de sombra menor, qualidade automática por aparelho (aparelho fraco começa no Baixo com sombra blob), governador que baixa o nível se o FPS não se sustenta (e lembra), limite de 60 FPS no celular, tela de toque redesenhada só quando necessário, aquecimento de shaders atrás de uma tela preta no início (menos engasgos nos primeiros efeitos), 1 luz direcional no Baixo, solver de física e AA de rugosidade mais leves.
+- Release: continua uma tag só (v1.0.0-beta).
 - Shift Lock: a tecla Shift (além de Tab) trava a câmera/mira no PC; no mobile continua o botão MIRA.
 - Ball Predict do chute voltou: pontos menores, que somem perto da bola e crescem com a distância (sem a faixa azul no peito).
 - Nome do jogo agora é só "Strike Soccer" (WAWA removido do logo, telões, menus e nomes dos arquivos do release).
