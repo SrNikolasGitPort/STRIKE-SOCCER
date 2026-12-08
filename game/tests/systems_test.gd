@@ -170,6 +170,15 @@ func _run() -> void:
 	foe.set("shield_t", 0.0)
 	foe.call("knockdown", 1.0)
 	_check(float(foe.get("fall_t")) > 0.5, "knockdown derruba o adversário")
+	# coloca um companheiro à frente do jogador (posições dos bots variam; o teste não pode depender disso)
+	var fwd: Vector3 = (h.get("attack_goal") as Vector3) - (h as Node3D).global_position
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	for q2: Node in m.get("players"):
+		if q2 != h and int(q2.get("team")) == int(h.get("team")) and str(q2.get("role")) != "keeper":
+			(q2 as Node3D).global_position = (h as Node3D).global_position + fwd * 9.0
+			break
+	await _frames(2)
 	var info: Dictionary = m.call("choose_mate", h)
 	_check(info.get("mate") != null, "passe escolhe um parceiro (aleatório balanceado sem mira)")
 	var pred: Node3D = (load("res://scripts/gameplay/ball_predict.gd") as GDScript).new()
