@@ -119,7 +119,7 @@ func _run() -> void:
 	ok = await _until(func() -> bool:
 		mb.poll()
 		return not reasons.is_empty())
-	_check(ok and reasons[0] == "no_room", "código errado recusado (no_room)")
+	_check(ok and reasons[0] == "no_room", "código errado recusado (no_room) — motivo recebido: %s" % str(reasons))
 
 	print("[relay] saída")
 	_mc.multiplayer_peer = null

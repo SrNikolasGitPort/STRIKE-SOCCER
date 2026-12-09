@@ -205,6 +205,7 @@ def handle(h):
 
 def _error(conn, reason):
     conn.send(bytes([S_ERROR]) + reason.encode())
+    time.sleep(0.5)   # dá tempo do cliente ler o motivo antes do fechamento
     conn.close()
     return None
 
