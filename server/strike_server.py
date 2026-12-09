@@ -12,7 +12,8 @@ Endpoints (JSON):
   POST /save     (Bearer) {save:{...}}     -> {updated}
   GET  /me       (Bearer)                  -> {user, name, save, updated}
   GET  /profile/<user>                     -> perfil público (nome, título, bio, personalização, carreira)
-  GET  /rooms | POST /rooms | DELETE /rooms/<code>   (lista de salas públicas, expira em 90 s sem batida)
+  GET  /rooms                              lista de salas públicas (as que estão abertas no relay)
+  GET  /ws?role=host|client&...            relay de partida por WebSocket (veja relay.py)
 """
 import hashlib
 import hmac
@@ -24,35 +25,18 @@ import secrets
 import sqlite3
 import threading
 import time
+import relay
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PBKDF2_ITERS = 200_000
 TOKEN_TTL = 30 * 24 * 3600
-ROOM_TTL = 90
 MAX_BODY = 96 * 1024
-MAX_ROOMS = 200
 USER_RE = re.compile(r"^[a-z0-9_]{3,16}$")
-ROOM_CODE_RE = re.compile(r"^[A-Z0-9]{5}-[A-Z0-9]{5}$")
 FAIL_LIMIT = 8
 FAIL_WINDOW = 300
-ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 _lock = threading.Lock()
-_rooms = {}
 _fails = {}   # ip -> [timestamps]
-
-
-def decode_room_ip(code):
-    """Mesma codificação do cliente (net.gd): 10 símbolos de 5 bits = IPv4(32) + porta(16)."""
-    c = code.replace("-", "")
-    v = 0
-    for ch in c:
-        i = ROOM_ALPHABET.find(ch)
-        if i < 0:
-            return None
-        v = (v << 5) | i
-    ip32 = (v >> 16) & 0xFFFFFFFF
-    return "%d.%d.%d.%d" % ((ip32 >> 24) & 255, (ip32 >> 16) & 255, (ip32 >> 8) & 255, ip32 & 255)
 
 
 class Store:
@@ -227,8 +211,10 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/health":
             return self._send(200, {"ok": True, "time": int(time.time())})
+        if path == "/ws":
+            return relay.handle(self)
         if path == "/rooms":
-            return self._send(200, self._room_list())
+            return self._send(200, relay.public_rooms())
         if path == "/me":
             u = self._auth()
             if not u:
@@ -288,50 +274,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": "bad_save"})
             name = str(d.get("name", "")).strip()[:16] or STORE.get(u)[1]
             return self._send(200, {"updated": STORE.put_save(u, json.dumps(sv, ensure_ascii=False), name)})
-        if path == "/rooms":
-            code = str(d.get("code", "")).upper()
-            if not ROOM_CODE_RE.match(code):
-                return self._send(400, {"error": "bad_code"})
-            # o código embute IP:porta do host; só aceita se for o IP de quem está registrando
-            # (impede listar sala apontando para o endereço de outra pessoa)
-            if decode_room_ip(code) != self._ip() and os.environ.get("ROOMS_ANY_IP") != "1":
-                return self._send(403, {"error": "ip_mismatch"})
-            try:
-                size = max(1, min(int(d.get("size", 2)), 4))
-                players = max(1, min(int(d.get("players", 1)), 8))
-            except (TypeError, ValueError):
-                return self._send(400, {"error": "bad_room"})
-            with _lock:
-                now = time.time()
-                for k in [k for k, v in _rooms.items() if now - v["seen"] > ROOM_TTL]:
-                    del _rooms[k]
-                mine = sum(1 for v in _rooms.values() if v["owner"] == self._ip() and v["code"] != code)
-                if (code not in _rooms and len(_rooms) >= MAX_ROOMS) or mine >= 3:
-                    return self._send(503, {"error": "full"})
-                friends = d.get("friends", [])
-                _rooms[code] = {"name": str(d.get("name", "Sala"))[:24], "code": code, "size": size, "players": players,
-                                "host": str(d.get("host", "?"))[:16],
-                                "friends": [str(f)[:9] for f in friends[:8]] if isinstance(friends, list) else [],
-                                "seen": now, "owner": self._ip()}
-            return self._send(200, {"ok": True})
         self._send(404, {"error": "not_found"})
-
-    def do_DELETE(self):
-        if self.path.startswith("/rooms/"):
-            code = self.path[7:].upper()
-            with _lock:
-                r = _rooms.get(code)
-                if r is not None and (r["owner"] == self._ip() or os.environ.get("ROOMS_ANY_IP") == "1"):
-                    del _rooms[code]
-            return self._send(200, {"ok": True})
-        self._send(404, {"error": "not_found"})
-
-    @staticmethod
-    def _room_list():
-        now = time.time()
-        with _lock:
-            return [{k: v for k, v in r.items() if k not in ("seen", "owner")} for r in _rooms.values() if now - r["seen"] <= ROOM_TTL]
-
 
 def make_server(port, data_dir):
     global STORE

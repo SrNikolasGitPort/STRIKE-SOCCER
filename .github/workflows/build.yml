@@ -142,6 +142,15 @@ jobs:
             exit 1
           fi
 
+      - name: Teste do multiplayer por relay (servidor Python real + Godot)
+        run: |
+          export PORT=8099 DATA_DIR=/tmp/strike_relay STRIKE_QUIET=1
+          python3 server/strike_server.py &
+          sleep 2
+          timeout 120 godot --headless --path game -s res://tests/relay_test.gd 2>&1 | tee relay.log || true
+          kill %1 || true
+          grep -q "Relay: 0 falha" relay.log || { echo "::error::Teste do relay falhou"; grep -E "FALHOU|ERROR|SCRIPT" relay.log | head -20; exit 1; }
+
       - name: Teste de sistemas (menus, bots 4v4, skills, Despertar, missões)
         run: |
           set -o pipefail

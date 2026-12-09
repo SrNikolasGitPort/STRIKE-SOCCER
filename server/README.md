@@ -27,3 +27,14 @@ Sem disco persistente as contas somem a cada reinício. Opções: **Fly.io** (`s
 - `TRUST_PROXY=1`: use quando houver proxy na frente (Fly/Render/Caddy) para o servidor enxergar o IP real
   do cliente. É necessário: salas públicas só são aceitas se o IP embutido no código for o de quem registra.
 - Limites: 8 tentativas de login/cadastro por IP a cada 5 min, 3 salas por IP, 5 sessões por conta.
+
+
+## Multiplayer por relay (internet)
+
+O mesmo servidor também é o relay das partidas (`/ws`, WebSocket). Ninguém precisa abrir porta:
+o host cria a sala, o servidor gera um código de 6 letras e os amigos entram com ele.
+
+- `GET /rooms` lista salas públicas (salas privadas só entram por código; salas com partida iniciada ficam travadas).
+- Limites: 300 salas, 3 por IP, 12 conexões por IP, 400 msgs/s por conexão, 40 s de inatividade.
+- Atrás de proxy (Fly.io etc.) use `TRUST_PROXY=1`. Precisa de HTTPS/WSS para a internet.
+- Sem servidor configurado o jogo cai para LAN (ENet + descoberta UDP).

@@ -1,8 +1,10 @@
 extends Node
-## Autoload "Net": multiplayer ENet com servidor AUTORITATIVO (o host simula tudo;
-## clientes enviam apenas entradas e recebem snapshots). Sala = código (IP+porta
-## codificados), descoberta em LAN por UDP e lista pública opcional via servidor
-## mestre HTTP (tools/master_server.py). Nunca confia em posição/estado do cliente.
+## Autoload "Net": multiplayer com host AUTORITATIVO (o host simula tudo; clientes enviam
+## apenas entradas e recebem snapshots). Dois transportes:
+##  - INTERNET (padrão quando há servidor configurado): relay WebSocket (RelayPeer + server/relay.py).
+##    Código de sala automático de 6 letras, salas públicas/privadas, sem abrir porta.
+##  - LAN (sem servidor): ENet direto + descoberta por UDP; código = IP+porta codificados.
+## Nunca confia em posição/estado do cliente.
 
 signal lobby_changed
 signal status(text: String)
@@ -24,7 +26,12 @@ var roster: Array = []                  # [{peer, char, team, idx, name}]
 var m: Node = null                      # Match atual
 var master_url: String = ""
 
-var _peer: ENetMultiplayerPeer = null
+var _peer: MultiplayerPeer = null
+var ping_ms: int = -1                   # latência até o host (cliente) — -1 = ainda não medida
+var _ping_t: float = 0.0
+var _lobby_t: float = 0.0
+var _was_connected: bool = false
+var _ping_label: Label = null
 var _udp_rx: PacketPeerUDP = null
 var _udp_tx: PacketPeerUDP = null
 var _bcast_t: float = 0.0
@@ -35,7 +42,6 @@ var _thread: Thread = null
 var _connect_timeout: float = 0.0
 var _last_input_ms: Dictionary = {}
 var _http: HTTPRequest = null
-var _master_t: float = 0.0
 
 
 func _ready() -> void:
@@ -50,6 +56,11 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(_on_conn_failed)
 	multiplayer.server_disconnected.connect(_on_server_gone)
+
+
+## true = internet por relay (há servidor configurado); false = só LAN (ENet).
+func use_relay() -> bool:
+	return server_url() != ""
 
 
 # ------------------------------------------------------------ códigos
@@ -110,11 +121,13 @@ func _local_ip() -> String:
 # ---------------------------------------------------------------- host
 func host_room(room_name: String, is_public: bool, size: int, port: int = DEFAULT_PORT) -> int:
 	leave()
-	_peer = ENetMultiplayerPeer.new()
-	var err: int = _peer.create_server(port, 7)
+	if use_relay():
+		return _host_relay(room_name, is_public, size)
+	var enet: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	var err: int = enet.create_server(port, 7)
 	if err != OK:
-		_peer = null
 		return err
+	_peer = enet
 	multiplayer.multiplayer_peer = _peer
 	role = "host"
 	var ip: String = _local_ip()
@@ -127,6 +140,63 @@ func host_room(room_name: String, is_public: bool, size: int, port: int = DEFAUL
 	_thread.start(_upnp_work.bind(port))
 	_open_discovery_tx()
 	return OK
+
+
+func _host_relay(room_name: String, is_public: bool, size: int) -> int:
+	var rp: RelayPeer = RelayPeer.new()
+	var err: int = rp.create_host(server_url(), room_name.substr(0, 24), is_public, size, _my_name(), friend_code())
+	if err != OK:
+		return err
+	rp.room_ready.connect(_on_relay_ready)
+	rp.failed.connect(_on_relay_failed)
+	_peer = rp
+	multiplayer.multiplayer_peer = rp
+	role = "host"
+	_connect_timeout = 20.0
+	room = {"name": room_name.substr(0, 24), "public": is_public, "size": size, "port": 0, "ip": "", "code": "", "relay": true}
+	members = {1: {"name": _my_name(), "char": Game.selected_char, "team": 0, "fcode": friend_code(),
+		"custom": Game.sanitize_custom(Game.custom), "title": String(Game.profile.get("title", "rookie")), "ping": 0}}
+	lobby_changed.emit()
+	status.emit(Game.t("Criando sala no servidor...", "Creating room on the server..."))
+	return OK
+
+
+func _on_relay_ready(code: String) -> void:
+	_connect_timeout = 0.0
+	if role == "host":
+		room["code"] = code
+		status.emit(Game.t("Sala criada! Passe o código %s para os amigos.", "Room created! Share code %s with friends.") % code)
+		lobby_changed.emit()
+
+
+func _reason_text(reason: String) -> String:
+	match reason:
+		"no_room": return Game.t("Sala não encontrada. Confira o código.", "Room not found. Check the code.")
+		"full": return Game.t("Sala cheia.", "Room is full.")
+		"started": return Game.t("A partida dessa sala já começou.", "That room's match already started.")
+		"busy": return Game.t("Servidor ocupado ou limite de salas atingido.", "Server busy or room limit reached.")
+		"rate": return Game.t("Conexão cortada por excesso de mensagens.", "Disconnected for sending too many messages.")
+		"host_left": return Game.t("O host saiu da sala.", "The host left the room.")
+		"kicked": return Game.t("Você foi removido da sala.", "You were removed from the room.")
+		"no_connection": return Game.t("Não consegui conectar ao servidor. Confira o endereço e a internet.", "Could not reach the server. Check the address and your internet.")
+	return Game.t("Conexão encerrada.", "Connection closed.")
+
+
+func _on_relay_failed(reason: String) -> void:
+	if role == "":
+		return
+	var was_in_match: bool = m != null
+	var connected_before: bool = _was_connected or (role == "host" and not String(room.get("code", "")).is_empty())
+	leave()
+	join_failed.emit(_reason_text(reason))
+	if was_in_match and connected_before:
+		_back_to_menu()
+
+
+func _back_to_menu() -> void:
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	get_tree().change_scene_to_file("res://scenes/menu/Main.tscn")
 
 
 func _upnp_work(port: int) -> void:
@@ -151,7 +221,6 @@ func _on_upnp_done(ext_ip: String) -> void:
 	else:
 		status.emit(Game.t("UPnP indisponível: o código só funciona na mesma rede (LAN). Abra a porta UDP %d no roteador para jogar pela internet.", "UPnP unavailable: code only works on the same network (LAN). Forward UDP port %d on your router for internet play.") % int(room["port"]))
 	lobby_changed.emit()
-	_master_register()
 
 
 func _my_name() -> String:
@@ -165,21 +234,39 @@ func _my_name() -> String:
 
 # -------------------------------------------------------------- cliente
 func join_by_code(code: String) -> bool:
-	var d: Dictionary = decode_room(code)
+	var c: String = code.strip_edges().to_upper().replace("-", "").replace(" ", "")
+	if c.length() == 6 and use_relay():
+		return join_relay(c)
+	var d: Dictionary = decode_room(code)   # código antigo de LAN (IP+porta)
 	if d.is_empty():
-		join_failed.emit(Game.t("Código inválido.", "Invalid code."))
+		join_failed.emit(Game.t("Código inválido (use as 6 letras da sala).", "Invalid code (use the room's 6 letters)."))
 		return false
 	return join(String(d["ip"]), int(d["port"]))
 
 
-func join(ip: String, port: int) -> bool:
+func join_relay(code: String) -> bool:
 	leave()
-	_peer = ENetMultiplayerPeer.new()
-	var err: int = _peer.create_client(ip, port)
-	if err != OK:
-		_peer = null
+	var rp: RelayPeer = RelayPeer.new()
+	if rp.create_client(server_url(), code.strip_edges().to_upper()) != OK:
 		join_failed.emit(Game.t("Não foi possível iniciar a conexão.", "Could not start connection."))
 		return false
+	rp.failed.connect(_on_relay_failed)
+	_peer = rp
+	multiplayer.multiplayer_peer = rp
+	role = "client"
+	_connect_timeout = 20.0
+	status.emit(Game.t("Conectando ao servidor...", "Connecting to the server..."))
+	return true
+
+
+func join(ip: String, port: int) -> bool:
+	leave()
+	var enet: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
+	var err: int = enet.create_client(ip, port)
+	if err != OK:
+		join_failed.emit(Game.t("Não foi possível iniciar a conexão.", "Could not start connection."))
+		return false
+	_peer = enet
 	multiplayer.multiplayer_peer = _peer
 	role = "client"
 	_connect_timeout = 8.0
@@ -197,6 +284,9 @@ func leave() -> void:
 	roster.clear()
 	room = {}
 	m = null
+	ping_ms = -1
+	_was_connected = false
+	_ping_label = null
 	_close_udp()
 	if _thread != null and not _thread.is_alive():
 		_thread.wait_to_finish()
@@ -209,22 +299,26 @@ func stop() -> void:
 
 func _on_connected() -> void:
 	_connect_timeout = 0.0
+	_was_connected = true
+	status.emit(Game.t("Conectado! Entrando na sala...", "Connected! Joining the room..."))
 	rpc_id(1, "rpc_hello", _my_name(), Game.selected_char, friend_code(), Game.sanitize_custom(Game.custom), String(Game.profile.get("title", "rookie")))
 
 
 func _on_conn_failed() -> void:
+	if role == "":
+		return
 	leave()
 	join_failed.emit(Game.t("Falha ao conectar.", "Connection failed."))
 
 
 func _on_server_gone() -> void:
+	if role == "":
+		return
 	var was_in_match: bool = m != null
 	leave()
 	join_failed.emit(Game.t("O host saiu da sala.", "The host left the room."))
 	if was_in_match:
-		get_tree().paused = false
-		Engine.time_scale = 1.0
-		get_tree().change_scene_to_file("res://scenes/menu/Main.tscn")
+		_back_to_menu()
 
 
 func _on_peer_connected(_id: int) -> void:
@@ -254,11 +348,11 @@ func _safe_title(t: String) -> String:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_hello(pname: String, char_id: String, fcode: String, custom: Dictionary = {}, title: String = "") -> void:
-	if role != "host" or m != null:
+	if role != "host":
 		return
 	var id: int = multiplayer.get_remote_sender_id()
-	if members.size() >= int(room["size"]) * 2:
-		rpc_id(id, "rpc_reject", "full")
+	if m != null or members.size() >= int(room["size"]) * 2:
+		rpc_id(id, "rpc_reject", "started" if m != null else "full")
 		_peer.disconnect_peer(id)
 		return
 	if Game.character(char_id).is_empty():
@@ -274,7 +368,7 @@ func rpc_hello(pname: String, char_id: String, fcode: String, custom: Dictionary
 @rpc("authority", "call_remote", "reliable")
 func rpc_reject(reason: String) -> void:
 	leave()
-	join_failed.emit(Game.t("Sala cheia.", "Room is full.") if reason == "full" else reason)
+	join_failed.emit(_reason_text(reason))
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -364,7 +458,8 @@ func start_game() -> void:
 			used.append(pick)
 			built.append({"peer": 0, "char": pick, "team": team, "idx": idx, "name": "CPU"})
 			idx += 1
-	_master_unregister()
+	if _peer is RelayPeer:
+		(_peer as RelayPeer).set_locked(true)   # sai da lista e não aceita mais entradas
 	rpc("rpc_start", built, size)
 	_enter_match(built, size)
 
@@ -431,9 +526,24 @@ func rpc_event(d: Dictionary) -> void:
 func _physics_process(delta: float) -> void:
 	if _connect_timeout > 0.0:
 		_connect_timeout -= delta
-		if _connect_timeout <= 0.0 and role == "client" and _peer != null and _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		if _connect_timeout <= 0.0 and role != "" and _peer != null and _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 			leave()
 			join_failed.emit(Game.t("Tempo esgotado ao conectar.", "Connection timed out."))
+	# vigia: o relay caiu (servidor/internet) depois de conectado
+	if role != "" and _peer != null and _peer is RelayPeer and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED and (_was_connected or role == "host"):
+		_on_relay_failed("")
+		return
+	if role != "" and _peer != null and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		_ping_t -= delta
+		if _ping_t <= 0.0:
+			_ping_t = 2.0
+			_send_pings()
+		if role == "host" and m == null and members.size() > 1:
+			_lobby_t -= delta
+			if _lobby_t <= 0.0:
+				_lobby_t = 3.0
+				_push_lobby()   # leva as latências atualizadas para a tela da sala
+	_update_ping_label()
 	if m == null or not is_instance_valid(m):
 		return
 	if role == "client":
@@ -447,6 +557,68 @@ func _physics_process(delta: float) -> void:
 		if _snap_t <= 0.0:
 			_snap_t = 1.0 / SNAP_HZ
 			_send_snapshot()
+
+
+# ------------------------------------------------------------------ latência
+func _send_pings() -> void:
+	var now: int = Time.get_ticks_msec()
+	if role == "client":
+		rpc_id(1, "rpc_ping", now)
+	elif role == "host":
+		for k: Variant in members.keys():
+			if int(k) != 1:
+				rpc_id(int(k), "rpc_ping", now)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func rpc_ping(t: int) -> void:
+	rpc_id(multiplayer.get_remote_sender_id(), "rpc_pong", t)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func rpc_pong(t: int) -> void:
+	var ms: int = clampi(Time.get_ticks_msec() - t, 0, 9999)
+	if role == "client":
+		ping_ms = ms if ping_ms < 0 else int(lerpf(float(ping_ms), float(ms), 0.4))
+	elif role == "host":
+		var id: int = multiplayer.get_remote_sender_id()
+		if members.has(id):
+			var old: int = int((members[id] as Dictionary).get("ping", ms))
+			(members[id] as Dictionary)["ping"] = int(lerpf(float(old), float(ms), 0.4))
+
+
+## Texto + cor da latência (verde < 60 ms, amarelo < 120 ms, vermelho acima).
+static func ping_text(ms: int) -> String:
+	return "—" if ms < 0 else "%d ms" % ms
+
+
+static func ping_color(ms: int) -> Color:
+	if ms < 0:
+		return Color(0.7, 0.7, 0.8)
+	if ms < 60:
+		return Color(0.4, 1.0, 0.5)
+	if ms < 120:
+		return Color(1.0, 0.85, 0.3)
+	return Color(1.0, 0.4, 0.35)
+
+
+func _update_ping_label() -> void:
+	if m == null or not is_instance_valid(m) or role == "":
+		return
+	if _ping_label == null or not is_instance_valid(_ping_label):
+		var layer: CanvasLayer = CanvasLayer.new()
+		layer.layer = 50
+		_ping_label = Label.new()
+		_ping_label.add_theme_font_size_override("font_size", 16)
+		_ping_label.add_theme_constant_override("outline_size", 5)
+		_ping_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		_ping_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		_ping_label.position = Vector2(-150, 6)
+		layer.add_child(_ping_label)
+		m.add_child(layer)
+	var ms: int = ping_ms if role == "client" else 0
+	_ping_label.text = ("PING %s" % ping_text(ms)) if role == "client" else Game.t("HOST", "HOST")
+	_ping_label.add_theme_color_override("font_color", ping_color(ms))
 
 
 func _read_buttons_edges() -> int:
@@ -633,12 +805,6 @@ func _process(delta: float) -> void:
 		for k: Variant in found_rooms.keys():
 			if now - int((found_rooms[k] as Dictionary)["seen"]) > 5000:
 				found_rooms.erase(k)
-	# batida de coração da sala pública (o servidor expira salas sem sinal em 90 s)
-	_master_t -= delta
-	if _master_t <= 0.0:
-		_master_t = 30.0
-		if role == "host" and m == null and not room.is_empty():
-			_master_register()
 
 
 func _friend_list() -> Array:
@@ -663,28 +829,6 @@ func server_url() -> String:
 	return (u if u != "" else master_url).rstrip("/")
 
 
-func _master_register() -> void:
-	# só lista salas alcançáveis pela internet (porta aberta via UPnP); sala só-LAN não vai pra lista
-	if server_url() == "" or not bool(room.get("public", false)) or not room.has("ext_ip"):
-		return
-	var body: String = JSON.stringify({"name": room["name"], "code": room["code"], "size": room["size"], "players": members.size(), "host": members[1]["name"], "friends": _friend_list()})
-	var h: HTTPRequest = HTTPRequest.new()
-	h.timeout = 6.0
-	add_child(h)
-	h.request_completed.connect(func(_r: int, _c: int, _hd: PackedStringArray, _b: PackedByteArray) -> void: h.queue_free())
-	h.request(server_url() + "/rooms", ["Content-Type: application/json"], HTTPClient.METHOD_POST, body)
-
-
-func _master_unregister() -> void:
-	if server_url() == "" or room.is_empty():
-		return
-	var h: HTTPRequest = HTTPRequest.new()
-	h.timeout = 6.0
-	add_child(h)
-	h.request_completed.connect(func(_r: int, _c: int, _hd: PackedStringArray, _b: PackedByteArray) -> void: h.queue_free())
-	h.request(server_url() + "/rooms/" + String(room["code"]), [], HTTPClient.METHOD_DELETE)
-
-
 func fetch_public_rooms() -> void:
 	if server_url() == "":
 		return
@@ -701,19 +845,21 @@ func _on_rooms_fetched(result: int, code: int, _headers: PackedStringArray, body
 		return
 	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
 	if parsed is Array:
+		for k: Variant in found_rooms.keys():
+			if String(k).begins_with("R:"):
+				found_rooms.erase(k)   # a lista do servidor substitui a anterior
 		for r: Variant in parsed:
 			if r is Dictionary:
 				var d: Dictionary = r
-				var dec: Dictionary = decode_room(String(d.get("code", "")))
-				if dec.is_empty():
+				var rc: String = String(d.get("code", ""))
+				if rc.length() != 6:
 					continue
-				d["ip"] = dec["ip"]
-				d["p"] = dec["port"]
+				d["relay"] = true
 				d["n"] = d.get("name", "?")
 				d["s"] = d.get("size", 2)
 				d["c"] = d.get("players", 1)
 				d["h"] = d.get("host", "?")
 				d["f"] = d.get("friends", [])
-				d["seen"] = Time.get_ticks_msec()
-				found_rooms["%s:%d" % [dec["ip"], int(dec["port"])]] = d
+				d["seen"] = Time.get_ticks_msec() + 3600000   # lista do servidor não expira por tempo (é atualizada ao abrir/atualizar)
+				found_rooms["R:" + rc] = d
 		rooms_updated.emit()

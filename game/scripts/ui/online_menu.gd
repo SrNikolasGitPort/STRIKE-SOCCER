@@ -298,16 +298,23 @@ func _build_join() -> void:
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
 	_code_edit = LineEdit.new()
-	_code_edit.placeholder_text = "XXXXX-XXXXX"
+	_code_edit.placeholder_text = "ABC123" if Net.use_relay() else "XXXXX-XXXXX"
 	_code_edit.custom_minimum_size = Vector2(260, 48)
 	_code_edit.max_length = 12
+	_code_edit.text_changed.connect(func(t: String) -> void:
+		var up: String = t.to_upper()
+		if up != t:
+			var cp: int = _code_edit.caret_column
+			_code_edit.text = up
+			_code_edit.caret_column = cp)
+	_code_edit.text_submitted.connect(func(t: String) -> void: Net.join_by_code(t))
 	row.add_child(_code_edit)
 	row.add_child(Kit.button(Game.t("Entrar", "Join"), func() -> void: Net.join_by_code(_code_edit.text), Vector2(160, 48), 22))
 	var rv: VBoxContainer = _panel(Game.t("Salas públicas", "Public rooms"))
 	var rr: HBoxContainer = HBoxContainer.new()
 	rv.add_child(rr)
 	rr.add_child(Kit.button(Game.t("Atualizar", "Refresh"), _refresh_rooms, Vector2(160, 40), 18))
-	rr.add_child(Kit.label(Game.t("  (LAN automática; internet se houver servidor mestre)", "  (LAN auto; internet if a master server is set)"), 14, Color(0.7, 0.8, 1.0)))
+	rr.add_child(Kit.label(Game.t("  (internet pelo servidor + LAN automática)" if Net.use_relay() else "  (somente LAN — configure o Servidor para jogar pela internet)", "  (internet via server + auto LAN)" if Net.use_relay() else "  (LAN only — set the Server to play online)"), 14, Color(0.7, 0.8, 1.0)))
 	_rooms_box = VBoxContainer.new()
 	_rooms_box.add_theme_constant_override("separation", 6)
 	rv.add_child(_rooms_box)
@@ -338,7 +345,12 @@ func _fill_rooms() -> void:
 		row.add_child(l)
 		var ip: String = String(d.get("ip", ""))
 		var port: int = int(d.get("p", Net.DEFAULT_PORT))
-		row.add_child(Kit.button(Game.t("Entrar", "Join"), func() -> void: Net.join(ip, port), Vector2(120, 40), 18))
+		var rcode: String = String(d.get("code", ""))
+		var is_relay: bool = bool(d.get("relay", false))
+		var locked: bool = bool(d.get("locked", false))
+		var jb: Button = Kit.button(Game.t("Entrar", "Join"), func() -> void: (Net.join_relay(rcode) if is_relay else Net.join(ip, port)), Vector2(120, 40), 18)
+		jb.disabled = locked
+		row.add_child(jb)
 		_rooms_box.add_child(row)
 	if not any:
 		_rooms_box.add_child(Kit.label(Game.t("Nenhuma sala encontrada.", "No rooms found."), 16, Color(0.7, 0.8, 1.0)))
@@ -356,7 +368,7 @@ func _build_create() -> void:
 	room_name.custom_minimum_size = Vector2(280, 40)
 	ne.add_child(room_name)
 	_public_check = CheckButton.new()
-	_public_check.text = Game.t("Sala pública (aparece na lista)", "Public room (listed)")
+	_public_check.text = Game.t("Sala pública (aparece na lista; desligue para privada, só entra com código)", "Public room (listed; turn off for private, join by code only)")
 	_public_check.button_pressed = true
 	v.add_child(_public_check)
 	var sz: HBoxContainer = HBoxContainer.new()
@@ -366,7 +378,7 @@ func _build_create() -> void:
 		var b: Button = Kit.button("%dv%d" % [n, n], _set_room_size.bind(n), Vector2(100, 44), 20)
 		sz.add_child(b)
 	v.add_child(Kit.button(Game.t("Criar", "Create"), _create_room.bind(room_name), Vector2(220, 52), 22))
-	v.add_child(Kit.label(Game.t("Dica: pelo celular/PC no mesmo Wi-Fi funciona direto; pela internet o jogo tenta abrir a porta via UPnP.", "Tip: same Wi-Fi works directly; over the internet the game tries UPnP."), 14, Color(0.7, 0.8, 1.0)))
+	v.add_child(Kit.label(Game.t("O código da sala (6 letras) é gerado automaticamente. Não precisa abrir porta.", "The room code (6 letters) is generated automatically. No port opening needed.") if Net.use_relay() else Game.t("Sem servidor: só funciona na mesma rede Wi-Fi/LAN. Configure o Servidor acima para jogar pela internet.", "No server: same Wi-Fi/LAN only. Set the Server above to play online."), 14, Color(0.7, 0.8, 1.0)))
 
 
 # ----------------------------------------------------------------- amigos
@@ -405,16 +417,28 @@ func _build_lobby() -> void:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		v.add_child(row)
-		_code_label = Kit.label(Game.t("Código: ", "Code: ") + code + ("   (pública)" if bool(Net.room.get("public", false)) else "   (privada)"), 24, Color(0.6, 1.0, 0.8))
+		var shown: String = code if code != "" else Game.t("gerando...", "generating...")
+		_code_label = Kit.label(Game.t("Código: ", "Code: ") + shown + ("   (pública)" if bool(Net.room.get("public", false)) else "   (privada)"), 24, Color(0.6, 1.0, 0.8))
 		row.add_child(_code_label)
-		row.add_child(Kit.button(Game.t("Copiar", "Copy"), func() -> void: DisplayServer.clipboard_set(code), Vector2(120, 40), 18))
+		var cb: Button = Kit.button(Game.t("Copiar", "Copy"), func() -> void:
+			DisplayServer.clipboard_set(code)
+			_say(Game.t("Código copiado!", "Code copied!")), Vector2(120, 40), 18)
+		cb.disabled = code == ""
+		row.add_child(cb)
+	elif Net.role == "client":
+		v.add_child(Kit.label(Game.t("Seu ping: ", "Your ping: ") + Net.ping_text(Net.ping_ms), 18, Net.ping_color(Net.ping_ms)))
 	for team: int in range(2):
 		v.add_child(Kit.label(Game.t("TIME AZUL", "BLUE TEAM") if team == 0 else Game.t("TIME VERMELHO", "RED TEAM"), 20, Color(0.5, 0.75, 1.0) if team == 0 else Color(1.0, 0.5, 0.5)))
 		for k: Variant in Net.members:
 			var md: Dictionary = Net.members[k]
 			if int(md["team"]) == team:
 				var cn: String = String(Game.character(String(md["char"])).get("name", md["char"]))
-				v.add_child(Kit.label("  %s%s — %s" % [String(md["name"]), " (host)" if int(k) == 1 else "", cn], 18))
+				var pg: int = int(md.get("ping", -1))
+				var ptxt: String = "" if int(k) == 1 else "   [%s]" % Net.ping_text(pg)
+				var ml: Label = Kit.label("  %s%s — %s%s" % [String(md["name"]), " (host)" if int(k) == 1 else "", cn, ptxt], 18)
+				if int(k) != 1:
+					ml.add_theme_color_override("font_color", Net.ping_color(pg))
+				v.add_child(ml)
 	var actions: HBoxContainer = HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 10)
 	v.add_child(actions)

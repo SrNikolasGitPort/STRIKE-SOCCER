@@ -2,6 +2,13 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## Multiplayer online (relay)
+- Multiplayer pela internet sem abrir porta: servidor relay WebSocket, código de sala automático de 6 letras.
+- Salas públicas (listadas) ou privadas (só por código); salas travam quando a partida começa.
+- Ping: mostrado na sala (por jogador) e na partida (canto superior direito, verde/amarelo/vermelho).
+- Mensagens de erro claras (sala não encontrada, cheia, já iniciada, host saiu...).
+- Sem servidor configurado, continua funcionando em LAN. Versões antigas não são compatíveis.
+
 ## 1.0.0-beta (tag única)
 
 ### Ajustes pós-beta
