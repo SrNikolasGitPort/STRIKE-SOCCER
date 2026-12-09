@@ -97,9 +97,12 @@ func _raw(kind: int, body: PackedByteArray) -> void:
 func _poll() -> void:
 	_ws.poll()
 	var st: int = _ws.get_ready_state()
-	if st == WebSocketPeer.STATE_OPEN:
+	# lê o que chegou mesmo se o servidor já fechou (ex.: ERROR seguido de close)
+	if st == WebSocketPeer.STATE_OPEN or st == WebSocketPeer.STATE_CLOSING or st == WebSocketPeer.STATE_CLOSED:
 		while _ws.get_available_packet_count() > 0:
 			_on_msg(_ws.get_packet())
+		st = _ws.get_ready_state()
+	if st == WebSocketPeer.STATE_OPEN:
 		if Time.get_ticks_msec() >= _next_ping_ms:
 			_next_ping_ms = Time.get_ticks_msec() + 2000
 			var b: PackedByteArray = PackedByteArray()
