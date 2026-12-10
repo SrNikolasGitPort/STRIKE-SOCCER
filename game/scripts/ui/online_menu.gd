@@ -176,7 +176,7 @@ func _build_play() -> void:
 		opt.add_child(b)
 	var g2: ButtonGroup = ButtonGroup.new()
 	for n: int in [2, 4]:
-		var b2: Button = Kit.button("%dv%d" % [n, n], _set_size.bind(n), Vector2(100, 46), 19)
+		var b2: Button = Kit.button("%dv%d" % [n, n], _pick_size.bind(n), Vector2(100, 46), 19)
 		b2.toggle_mode = true
 		b2.button_group = g2
 		b2.button_pressed = n == _size
@@ -211,7 +211,7 @@ func _set_public(v: bool) -> void:
 	_public = v
 
 
-func _set_size(n: int) -> void:
+func _pick_size(n: int) -> void:
 	_size = n
 
 
