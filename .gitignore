@@ -19,3 +19,4 @@ dist/
 game/data/config/google_oauth.json
 game/data/config/online.json
 __pycache__/
+deploy/pc/dados/
