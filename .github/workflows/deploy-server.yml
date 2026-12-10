@@ -1,0 +1,49 @@
+name: Servidor (Fly.io)
+
+# Publica server/ no Fly.io, região gru (São Paulo). Rode em Actions > "Servidor (Fly.io)" > Run workflow.
+# Secrets necessários: FLY_API_TOKEN. Para e-mail: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Teste do servidor
+        run: python3 -I server/test_server.py
+      - name: Criar app e volume (só na primeira vez)
+        working-directory: server
+        run: |
+          [ -n "$FLY_API_TOKEN" ] || { echo "::error::Falta o secret FLY_API_TOKEN"; exit 1; }
+          APP=$(grep -m1 '^app' fly.toml | cut -d'"' -f2)
+          flyctl apps create "$APP" || true
+          flyctl volumes list -a "$APP" | grep -q strike_data || flyctl volumes create strike_data --region gru --size 1 -a "$APP" -y
+      - name: Configurar e-mail (SMTP)
+        working-directory: server
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+        run: |
+          APP=$(grep -m1 '^app' fly.toml | cut -d'"' -f2)
+          if [ -n "$SMTP_HOST" ]; then
+            flyctl secrets set -a "$APP" --stage SMTP_HOST="$SMTP_HOST" SMTP_PORT="${SMTP_PORT:-587}" SMTP_USER="$SMTP_USER" SMTP_PASS="$SMTP_PASS" SMTP_FROM="${SMTP_FROM:-$SMTP_USER}"
+          else
+            echo "::warning::SMTP não configurado: verificação de e-mail ficará desligada"
+          fi
+      - name: Deploy
+        working-directory: server
+        run: |
+          flyctl deploy --remote-only --ha=false
+          APP=$(grep -m1 '^app' fly.toml | cut -d'"' -f2)
+          echo "### Servidor no ar" >> "$GITHUB_STEP_SUMMARY"
+          echo "URL para o jogo (MASTER_SERVER_URL): https://$APP.fly.dev" >> "$GITHUB_STEP_SUMMARY"

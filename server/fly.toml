@@ -1,4 +1,5 @@
-# Exemplo para Fly.io (tem HTTPS e volume persistente):
+# Fly.io, região gru (São Paulo): HTTPS/WSS e volume persistente. Deploy automático: workflow "Servidor (Fly.io)".
+# Manual:
 #   fly launch --no-deploy --copy-config   (dentro da pasta server/)
 #   fly volumes create strike_data --size 1
 #   fly deploy
@@ -20,6 +21,22 @@ primary_region = "gru"
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = "stop"
+  auto_stop_machines = "off"   # sempre ligado: salas ativas e sem partida de arranque a frio
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 400
+    hard_limit = 800
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

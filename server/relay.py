@@ -24,6 +24,7 @@ Mensagens (binárias), primeiro byte = tipo:
     9 KICK     [i32le id]                       (host) expulsa um cliente
    10 RESULT   {"score":[a,b],"teams":{"id":0|1}}  (host) placar final; vale ranking só se o servidor aceitar
 """
+import socket
 import base64
 import hashlib
 import json
@@ -177,6 +178,10 @@ def _new_code():
 
 
 def handle(h):
+    try:
+        h.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)   # sem atraso de Nagle: pacotes pequenos saem na hora
+    except OSError:
+        pass
     """Chamado pelo Handler.do_GET para /ws. Roda na thread da conexão até ela fechar."""
     key = h.headers.get("Sec-WebSocket-Key", "")
     if "websocket" not in h.headers.get("Upgrade", "").lower() or not key:
