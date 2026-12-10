@@ -1,0 +1,4 @@
+# HTTPS automático (Let's Encrypt) para o seu domínio; WebSocket passa direto.
+{$DOMAIN} {
+	reverse_proxy server:8080
+}
