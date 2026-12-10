@@ -5,8 +5,8 @@ retransmite os pacotes entre o host e os clientes de UMA sala, então ninguém p
 funciona de celular para celular, em dados móveis, atrás de CGNAT. Tudo passa por wss:// (mesma porta
 HTTPS do servidor).
 
-Conexão:  wss://HOST/ws?role=host&name=Sala&size=2&public=1&host=Apelido&fc=ABCD-2345
-          wss://HOST/ws?role=client&code=ABC234
+Conexão:  wss://HOST/ws?role=host&name=Sala&size=2&public=1&host=Apelido&token=SESSAO
+          wss://HOST/ws?role=client&code=ABC234&token=SESSAO   (token opcional: liga a partida à conta, p/ ranking)
 Mensagens (binárias), primeiro byte = tipo:
   servidor -> cliente
     1 WELCOME  [i32le seu_id][código utf8]        (host é sempre id 1; clientes 2, 3, ...)
@@ -22,6 +22,7 @@ Mensagens (binárias), primeiro byte = tipo:
     5 PING     [bytes]
     8 INFO     {"locked": true|false}           (host) sala trancada = partida em andamento
     9 KICK     [i32le id]                       (host) expulsa um cliente
+   10 RESULT   {"score":[a,b],"teams":{"id":0|1}}  (host) placar final; vale ranking só se o servidor aceitar
 """
 import base64
 import hashlib
@@ -42,7 +43,13 @@ IDLE_TIMEOUT = 40
 MSG_RATE = 400   # mensagens por segundo por conexão
 
 S_WELCOME, S_DATA, S_JOIN, S_LEAVE, S_PONG, S_ERROR = 1, 2, 3, 4, 5, 6
-C_DATA, C_PING, C_INFO, C_KICK = 2, 5, 8, 9
+C_DATA, C_PING, C_INFO, C_KICK, C_RESULT = 2, 5, 8, 9, 10
+
+# Ligados pelo strike_server: AUTH(token)->usuário ou None; CREDIT([(usuário, win|draw|loss)]).
+AUTH = lambda tok: None
+CREDIT = lambda results: None
+LB_MIN_SECS = float(__import__("os").environ.get("LB_MIN_SECS", "60"))   # partida mais curta que isso não vale ranking
+LB_MIN_IPS = int(__import__("os").environ.get("LB_MIN_IPS", "2"))       # jogadores de pelo menos N IPs diferentes
 
 _lock = threading.Lock()
 rooms = {}
@@ -57,6 +64,7 @@ class Conn:
         self.lock = threading.Lock()
         self.alive = True
         self.id = 0
+        self.user = None
         self.tokens = float(MSG_RATE)
         self.t = time.time()
 
@@ -108,6 +116,8 @@ class Room:
         self.clients = {}
         self.next_id = 2
         self.locked = False
+        self.locked_at = 0.0
+        self.result_done = False
         self.created = time.time()
 
 
@@ -155,7 +165,7 @@ def read_frame(rfile):
 def public_rooms():
     with _lock:
         return [{"name": r.name, "code": r.code, "size": r.size, "players": 1 + len(r.clients),
-                 "host": r.host_name, "locked": r.locked, "friends": [r.fc] if r.fc else []}
+                 "host": r.host_name, "hostuser": r.host.user or "", "locked": r.locked}
                 for r in rooms.values() if r.public and not r.locked and r.host.alive]
 
 
@@ -188,6 +198,7 @@ def handle(h):
     h.connection.settimeout(IDLE_TIMEOUT)
     conn = Conn(h.connection, h.rfile, ip)
     q = {k: v[0] for k, v in parse_qs(urlparse(h.path).query).items()}
+    conn.user = AUTH(q.get("token", ""))
     room = None
     try:
         room = _join_or_create(conn, q)
@@ -225,7 +236,7 @@ def _join_or_create(conn, q):
                 return _error(conn, "busy")
             conn.id = 1
             room = Room(_new_code(), name, q.get("public", "0") == "1", size, host_name, conn, conn.ip,
-                        (q.get("fc", "") or "")[:9])
+                        "")
             rooms[room.code] = room
         conn.send(bytes([S_WELCOME]) + struct.pack("<i", 1) + room.code.encode())
         return room
@@ -287,9 +298,45 @@ def _loop(conn, room):
                 _error(victim, "kicked")
         elif kind == C_INFO and conn.id == 1:
             try:
-                room.locked = bool(json.loads(body.decode()).get("locked", False))
+                lock = bool(json.loads(body.decode()).get("locked", False))
             except (ValueError, UnicodeDecodeError, AttributeError):
-                pass
+                continue
+            if lock and not room.locked:
+                room.locked_at = time.time()
+                room.result_done = False
+            room.locked = lock
+        elif kind == C_RESULT and conn.id == 1:
+            _result(room, body)
+
+
+def _result(room, body):
+    """O host informa o placar no fim da partida; o servidor só credita o ranking se fizer sentido
+    (uma vez por partida, tempo mínimo, pelo menos 2 contas de IPs diferentes presentes na sala)."""
+    try:
+        d = json.loads(body.decode())
+        sc = [max(0, min(int(d["score"][0]), 30)), max(0, min(int(d["score"][1]), 30))]
+        teams = {int(k): int(v) for k, v in dict(d["teams"]).items()}
+    except (ValueError, KeyError, TypeError, IndexError, UnicodeDecodeError):
+        return
+    with _lock:
+        if not room.locked or room.result_done or time.time() - room.locked_at < LB_MIN_SECS:
+            return
+        present = {1: room.host}
+        present.update(room.clients)
+        users = {}
+        ips = set()
+        for pid, c in present.items():
+            if pid in teams and teams[pid] in (0, 1) and c.user and c.user not in users:
+                users[c.user] = teams[pid]
+                ips.add(c.ip)
+        if len(users) < 2 or len(ips) < LB_MIN_IPS or len(set(users.values())) < 2:
+            return   # precisa haver os dois times com contas logadas
+        room.result_done = True
+    results = []
+    for user, team in users.items():
+        mine, other = sc[team], sc[1 - team]
+        results.append((user, "win" if mine > other else ("draw" if mine == other else "loss")))
+    CREDIT(results)
 
 
 def _leave(conn, room):

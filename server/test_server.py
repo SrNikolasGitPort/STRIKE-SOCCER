@@ -10,9 +10,14 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ["STRIKE_QUIET"] = "1"
+os.environ["MAIL_TEST"] = "1"
 import strike_server as S  # noqa: E402
 
 S.PBKDF2_ITERS = 2000   # rápido no teste
+FAKE_ADMIN = "dono.teste+x@gmail.com"   # e-mail fictício só do teste
+os.environ["STRIKE_ADMIN_HASH"] = S.admin_hash(S.canon_email(FAKE_ADMIN))
+S.relay.LB_MIN_SECS = 0.0
+S.relay.LB_MIN_IPS = 1
 srv = S.make_server(0, tempfile.mkdtemp())
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -167,6 +172,113 @@ check(j is not None and j[0] == 4, "host é avisado quando um cliente sai")
 h.close()
 time.sleep(0.3)
 check(S.relay.rooms == {}, "sala removida quando o host sai")
+
+# ------------------------------------------------------------------ e-mail, admin, redefinir senha
+S._fails.clear()
+S._mail_hist.clear()
+check(S.canon_email("A.B+c@Gmail.com") == "ab@gmail.com" and S.canon_email("lixo") is None, "e-mail normalizado (Gmail ignora pontos e +tag)")
+c, r = call("POST", "/register", {"user": "dono", "pass": "senha123", "name": "Dono"})
+dtok = r["token"]
+check(r["admin"] is False and r["verified"] is False, "conta nova não é admin nem verificada")
+c, r = call("POST", "/email/send", {"email": "isso nao e email"}, dtok)
+check(c == 400, "e-mail inválido recusado")
+c, r = call("POST", "/email/send", {"email": FAKE_ADMIN})
+check(c == 401, "enviar código exige login")
+c, r = call("POST", "/email/send", {"email": FAKE_ADMIN}, dtok)
+check(c == 200 and len(S.mailer.OUTBOX) == 1 and S.mailer.OUTBOX[-1][0] == FAKE_ADMIN, "código enviado por e-mail")
+code = S.mailer.OUTBOX[-1][2].split(": ")[1][:6]
+c, r = call("POST", "/email/verify", {"code": "000000" if code != "000000" else "111111"}, dtok)
+check(c == 400, "código errado recusado")
+c, r = call("POST", "/email/verify", {"code": code}, dtok)
+check(c == 200 and r["verified"] and r["admin"], "e-mail verificado: conta vira admin")
+c, r = call("GET", "/me", None, dtok)
+check(r["admin"] is True and "email" not in json.dumps(r).lower().replace("verified", ""), "/me mostra admin e não devolve o e-mail")
+c, r = call("POST", "/login", {"user": "dono", "pass": "senha123"})
+check(r["admin"] is True, "login devolve admin")
+c, r = call("POST", "/register", {"user": "copia", "pass": "senha123"})
+ctok = r["token"]
+c, r = call("POST", "/email/send", {"email": "Dono.Teste@gmail.com"}, ctok)
+check(c == 409, "mesmo e-mail (variação) não vale em outra conta")
+c, r = call("POST", "/register", {"user": "comum", "pass": "senha123", "name": "Comum"})
+mtok = r["token"]
+c, r = call("POST", "/email/send", {"email": "comum@example.com"}, mtok)
+code = S.mailer.OUTBOX[-1][2].split(": ")[1][:6]
+c, r = call("POST", "/email/verify", {"code": code}, mtok)
+check(c == 200 and r["verified"] and not r["admin"], "e-mail comum verifica, mas não é admin")
+for _ in range(S.MAIL_PER_HOUR):
+    c, r = call("POST", "/email/send", {"email": "comum@example.com"}, mtok)
+check(c == 429, "limite de envios de código por hora")
+c, r = call("POST", "/email/send", {"email": "comum@example.com"}, ctok)
+S._fails.clear()
+c, r = call("POST", "/reset/request", {"user": "comum", "email": "outro@example.com"})
+n = len(S.mailer.OUTBOX)
+check(c == 200, "pedido de redefinição sempre responde igual")
+S._mail_hist.clear()
+c, r = call("POST", "/reset/request", {"user": "comum", "email": "comum@example.com"})
+check(len(S.mailer.OUTBOX) == n + 1, "só o e-mail certo recebe o código (e-mail errado não gera envio)")
+rc = S.mailer.OUTBOX[-1][2].split(": ")[1][:6]
+c, r = call("POST", "/reset/confirm", {"user": "comum", "code": "x", "pass": "novasenha"})
+check(c == 400, "redefinição com código errado recusada")
+c, r = call("POST", "/reset/confirm", {"user": "comum", "code": rc, "pass": "novasenha"})
+check(c == 200, "senha redefinida com o código")
+c, r = call("POST", "/login", {"user": "comum", "pass": "senha123"})
+check(c == 401, "senha antiga não funciona mais")
+c, r = call("POST", "/login", {"user": "comum", "pass": "novasenha"})
+check(c == 200, "senha nova funciona")
+c, r = call("GET", "/me", None, mtok)
+check(c == 401, "sessões antigas derrubadas após redefinir")
+
+# ------------------------------------------------------------------ busca e ranking
+c, r = call("GET", "/search?q=do")
+check(c == 200 and any(x["user"] == "dono" for x in r), "busca de jogadores por nome de usuário")
+c, r = call("GET", "/search?q=%25")
+check(c == 200 and r == [], "busca com curinga não lista todo mundo")
+S._fails.clear()
+toks = {}
+for u in ("jog1", "jog2"):
+    c, r = call("POST", "/register", {"user": u, "pass": "senha123", "name": u.upper()})
+    toks[u] = r["token"]
+a = WS("role=host&name=R&size=1&public=0&host=A&token=" + toks["jog1"])
+a.recv()
+w = a.recv  # noqa: F841
+code = None
+b_ = None
+S.relay.rooms and None
+code = list(S.relay.rooms.keys())[0]
+b_ = WS("role=client&code=" + code + "&token=" + toks["jog2"])
+b_.recv()
+time.sleep(0.2)
+a.send(bytes([8]) + b'{"locked": true}')
+time.sleep(0.2)
+a.send(bytes([10]) + json.dumps({"score": [3, 1], "teams": {"1": 0, "2": 1}}).encode())
+time.sleep(0.3)
+c, r = call("GET", "/lb")
+byu = {x["user"]: x for x in r}
+check(byu.get("jog1", {}).get("wins") == 1 and byu.get("jog1", {}).get("points") == 3 and byu.get("jog2", {}).get("points") == 0, "ranking creditou vitória e derrota")
+check(r[0]["user"] == "jog1", "ranking ordenado por pontos")
+a.send(bytes([10]) + json.dumps({"score": [9, 0], "teams": {"1": 0, "2": 1}}).encode())
+time.sleep(0.3)
+c, r = call("GET", "/lb")
+check({x["user"]: x for x in r}["jog1"]["matches"] == 1, "resultado repetido na mesma partida é ignorado")
+b_.close()
+a.close()
+time.sleep(0.3)
+# sem login não conta
+a = WS("role=host&name=R&size=1&public=0&host=A")
+a.recv()
+code = list(S.relay.rooms.keys())[0]
+b_ = WS("role=client&code=" + code)
+b_.recv()
+time.sleep(0.2)
+a.send(bytes([8]) + b'{"locked": true}')
+time.sleep(0.2)
+a.send(bytes([10]) + json.dumps({"score": [3, 1], "teams": {"1": 0, "2": 1}}).encode())
+time.sleep(0.3)
+c, r = call("GET", "/lb")
+check(len(r) == 2, "partida sem contas logadas não entra no ranking")
+b_.close()
+a.close()
+time.sleep(0.3)
 
 S._fails.clear()
 for _ in range(S.FAIL_LIMIT + 1):

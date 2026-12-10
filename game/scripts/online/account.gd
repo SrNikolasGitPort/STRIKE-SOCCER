@@ -5,6 +5,7 @@ extends Node
 ## Sem servidor configurado o jogo continua 100% offline/convidado.
 
 signal finished(ok: bool, text: String)
+signal flags_changed
 
 const SYNC_DELAY_S: float = 4.0
 
@@ -101,7 +102,8 @@ func _on_auth_done(result: int, code: int, _hd: PackedStringArray, body: PackedB
 	if code != 200:
 		finished.emit(false, _error_text(String(dd.get("error", "")), code))
 		return
-	Game.account = {"user": String(dd.get("user", "")), "name": String(dd.get("name", "")), "token": String(dd.get("token", ""))}
+	Game.account = {"user": String(dd.get("user", "")), "name": String(dd.get("name", "")), "token": String(dd.get("token", "")),
+		"verified": bool(dd.get("verified", false)), "admin": bool(dd.get("admin", false))}
 	Game.player_name = String(dd.get("name", Game.player_name))
 	var cloud: Dictionary = dd.get("save", {}) if dd.get("save") is Dictionary else {}
 	if not cloud.is_empty():
@@ -119,6 +121,11 @@ func _error_text(err: String, code: int) -> String:
 		"taken": return Game.t("Esse usuário já existe.", "That username is taken.")
 		"invalid": return Game.t("Usuário ou senha incorretos.", "Wrong username or password.")
 		"too_many": return Game.t("Muitas tentativas. Espere alguns minutos.", "Too many attempts. Wait a few minutes.")
+		"bad_email": return Game.t("E-mail inválido.", "Invalid e-mail.")
+		"email_used": return Game.t("Esse e-mail já está em outra conta.", "That e-mail is already on another account.")
+		"bad_code": return Game.t("Código errado ou vencido.", "Wrong or expired code.")
+		"mail_off": return Game.t("O servidor ainda não está configurado para enviar e-mails.", "The server is not set up to send e-mails yet.")
+		"unauthorized": return Game.t("Sessão expirada. Entre na conta de novo.", "Session expired. Sign in again.")
 	return Game.t("Erro do servidor (%d).", "Server error (%d).") % code
 
 
@@ -150,3 +157,63 @@ func _on_sync_done(result: int, code: int, _hd: PackedStringArray, _body: Packed
 		Game.account = {}   # sessão expirou: volta a convidado (o progresso local continua salvo)
 		Game.save_game()
 		finished.emit(false, Game.t("Sessão expirada. Entre na conta de novo.", "Session expired. Sign in again."))
+
+
+# ------------------------------------------------------------ API genérica (e-mail, ranking, busca)
+## Chama o servidor; cb(ok: bool, code: int, data: Variant). Senhas/códigos só por https (ou rede local de teste).
+func api(path: String, body: Variant, authed: bool, cb: Callable) -> void:
+	if not has_server():
+		cb.call(false, 0, {"error": "no_server"})
+		return
+	if body != null and not _url_is_safe(base_url()):
+		cb.call(false, 0, {"error": "insecure"})
+		return
+	var h: HTTPRequest = HTTPRequest.new()
+	h.timeout = 10.0
+	add_child(h)
+	h.request_completed.connect(func(result: int, code: int, _hd: PackedStringArray, b: PackedByteArray) -> void:
+		h.queue_free()
+		var d: Variant = JSON.parse_string(b.get_string_from_utf8())
+		cb.call(result == HTTPRequest.RESULT_SUCCESS, code, d if d != null else {}))
+	var headers: Array = ["Content-Type: application/json"]
+	if authed and logged_in():
+		headers.append("Authorization: Bearer " + String(Game.account["token"]))
+	var err: int = h.request(base_url() + path, headers, HTTPClient.METHOD_GET if body == null else HTTPClient.METHOD_POST, "" if body == null else JSON.stringify(body))
+	if err != OK:
+		h.queue_free()
+		cb.call(false, 0, {"error": "bad_url"})
+
+
+func error_text(ok: bool, code: int, data: Variant) -> String:
+	if not ok:
+		if data is Dictionary and String((data as Dictionary).get("error", "")) == "insecure":
+			return Game.t("Use um endereço https:// do servidor.", "Use an https:// server address.")
+		return Game.t("Não consegui falar com o servidor.", "Could not reach the server.")
+	return _error_text(String((data as Dictionary).get("error", "")) if data is Dictionary else "", code)
+
+
+func is_admin() -> bool:
+	return logged_in() and bool(Game.account.get("admin", false))
+
+
+func is_verified() -> bool:
+	return logged_in() and bool(Game.account.get("verified", false))
+
+
+## Atualiza e-mail verificado / admin com o servidor (chamado ao abrir o menu online).
+func refresh_flags() -> void:
+	if not logged_in() or not has_server():
+		return
+	api("/me", null, true, func(ok: bool, code: int, d: Variant) -> void:
+		if ok and code == 200 and d is Dictionary and logged_in():
+			var nv: bool = bool((d as Dictionary).get("verified", false))
+			var na: bool = bool((d as Dictionary).get("admin", false))
+			if nv != bool(Game.account.get("verified", false)) or na != bool(Game.account.get("admin", false)):
+				Game.account["verified"] = nv
+				Game.account["admin"] = na
+				Game.save_game()
+				flags_changed.emit()
+		elif ok and code == 401:
+			Game.account = {}
+			Game.save_game()
+			finished.emit(false, Game.t("Sessão expirada. Entre na conta de novo.", "Session expired. Sign in again.")))

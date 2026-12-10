@@ -708,7 +708,7 @@ func _tick_timers(delta: float) -> void:
 		in_awaken = false
 		try_awaken()
 	for k: Variant in cooldowns.keys():
-		cooldowns[k] = maxf(float(cooldowns[k]) - delta * (1.5 if _is_admin() else 1.0), 0.0)
+		cooldowns[k] = maxf(float(cooldowns[k]) - delta * (1.5 if _is_admin() else 1.0) * (8.0 if Game.admin_fast_cd() else 1.0), 0.0)
 	for k: Variant in buffs.keys():
 		var b: Dictionary = buffs[k]
 		b["t"] = float(b["t"]) - delta

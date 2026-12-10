@@ -956,6 +956,7 @@ func _finish_match() -> void:
 	hud.show_message(Game.t("FIM DE JOGO  %d x %d", "FULL TIME  %d x %d") % [score[0], score[1]], Color(1.0, 0.9, 0.4), 0.0)
 	if net != null:
 		net.call("send_event", {"t": "end", "score": score})
+		net.call("report_result", score)
 	get_tree().create_timer(2.2).timeout.connect(_show_results)
 
 

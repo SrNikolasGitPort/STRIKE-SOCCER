@@ -38,3 +38,13 @@ o host cria a sala, o servidor gera um código de 6 letras e os amigos entram co
 - Limites: 300 salas, 3 por IP, 12 conexões por IP, 400 msgs/s por conexão, 40 s de inatividade.
 - Atrás de proxy (Fly.io etc.) use `TRUST_PROXY=1`. Precisa de HTTPS/WSS para a internet.
 - Sem servidor configurado o jogo cai para LAN (ENet + descoberta UDP).
+
+
+## E-mail (códigos), ranking e amigos
+
+- **E-mail com código:** a conta pode verificar um e-mail (código de 6 dígitos, vale 10 min, 5 tentativas). Serve para recuperar a senha. O servidor guarda só um HMAC do e-mail, nunca o endereço.
+- **SMTP obrigatório para isso funcionar** (senão responde `mail_off`): `SMTP_HOST`, `SMTP_PORT` (587/465), `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`. Com Gmail use uma *senha de app*.
+- **Conta Admin:** é decidida pelo servidor quando a conta verifica o e-mail certo (só um hash PBKDF2 salgado está no código; `STRIKE_ADMIN_HASH` troca). O jogo recebe só `admin: true/false`.
+- `GET /lb` ranking (vitória 3 pts, empate 1). Só conta partida online com contas logadas nos dois times, de IPs diferentes (`LB_MIN_IPS`), com pelo menos `LB_MIN_SECS` s (60), uma vez por partida.
+- `GET /search?q=` busca jogadores por usuário/apelido (para adicionar amigos).
+- Limite honesto: o host informa o placar; o servidor valida e limita, mas dois amigos combinando (ou o mesmo dono com duas contas em IPs diferentes) ainda podem inflar o ranking.

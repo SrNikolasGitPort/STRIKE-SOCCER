@@ -120,7 +120,7 @@ func _build_modes() -> Control:
 		["2v2", "2 vs 2", Game.t("Partida rápida de dupla contra bots", "Quick duo match vs bots")],
 		["4v4", "4 vs 4", Game.t("Partida completa de 4 contra 4", "Full 4v4 match")],
 		["training", Game.t("TREINAMENTO", "TRAINING"), Game.t("Sem adversários: treine chutes e skills (T = encher Fluxo)", "No opponents: practice shots and skills (T = Awaken)")],
-		["online", "MULTIPLAYER", Game.t("Salas públicas/privadas, amigos e login Google", "Public/private rooms, friends and Google login")],
+		["online", "MULTIPLAYER", Game.t("Salas online, amigos, ranking e conta", "Online rooms, friends, ranking and account")],
 	]
 	for m: Array in modes:
 		var row: CenterContainer = CenterContainer.new()

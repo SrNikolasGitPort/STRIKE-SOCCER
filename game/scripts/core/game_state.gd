@@ -188,7 +188,19 @@ func try_admin_password(pw: String) -> bool:
 	return false
 
 
+## Conta Admin (e-mail verificado pelo servidor): libera tudo no próprio aparelho.
+func account_admin() -> bool:
+	return bool(account.get("admin", false)) and String(account.get("token", "")) != ""
+
+
+## Poder Admin (só offline): recarga de habilidades quase instantânea. Liga/desliga no menu Conta.
+func admin_fast_cd() -> bool:
+	return account_admin() and bool(settings.get("admin_fast_cd", false)) and get_node("/root/Net").get("role") == ""
+
+
 func is_unlocked(cid: String) -> bool:
+	if account_admin():
+		return true
 	if is_admin_char(cid):
 		return admin_unlocked   # nem o dev.unlock_all abre a Classe Admin
 	if dev_unlock_all():

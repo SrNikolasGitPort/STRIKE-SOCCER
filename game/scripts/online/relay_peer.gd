@@ -18,6 +18,7 @@ const C_DATA: int = 2
 const C_PING: int = 5
 const C_INFO: int = 8
 const C_KICK: int = 9
+const C_RESULT: int = 10
 const HEADER: int = 5
 
 var code: String = ""
@@ -48,17 +49,17 @@ static func ws_base(server_url: String) -> String:
 	return "wss://" + u
 
 
-func create_host(server_url: String, room_name: String, is_public: bool, size: int, host_name: String, friend_code: String = "") -> int:
+func create_host(server_url: String, room_name: String, is_public: bool, size: int, host_name: String, token: String = "") -> int:
 	_server = true
 	_id = 1
-	var url: String = "%s/ws?role=host&name=%s&size=%d&public=%d&host=%s&fc=%s" % [ws_base(server_url), room_name.uri_encode(), size, 1 if is_public else 0, host_name.uri_encode(), friend_code.uri_encode()]
+	var url: String = "%s/ws?role=host&name=%s&size=%d&public=%d&host=%s&token=%s" % [ws_base(server_url), room_name.uri_encode(), size, 1 if is_public else 0, host_name.uri_encode(), token.uri_encode()]
 	return _open(url)
 
 
-func create_client(server_url: String, room_code: String) -> int:
+func create_client(server_url: String, room_code: String, token: String = "") -> int:
 	_server = false
 	_id = 0
-	return _open("%s/ws?role=client&code=%s" % [ws_base(server_url), room_code.uri_encode()])
+	return _open("%s/ws?role=client&code=%s&token=%s" % [ws_base(server_url), room_code.uri_encode(), token.uri_encode()])
 
 
 func _open(url: String) -> int:
@@ -77,6 +78,12 @@ func _open(url: String) -> int:
 func set_locked(locked: bool) -> void:
 	if _status == MultiplayerPeer.CONNECTION_CONNECTED and _server:
 		_raw(C_INFO, JSON.stringify({"locked": locked}).to_utf8_buffer())
+
+
+## Host: informa o placar final ao servidor (ranking). O servidor valida e só conta se fizer sentido.
+func send_result(d: Dictionary) -> void:
+	if _status == MultiplayerPeer.CONNECTION_CONNECTED and _server:
+		_raw(C_RESULT, JSON.stringify(d).to_utf8_buffer())
 
 
 func kick(peer_id: int) -> void:

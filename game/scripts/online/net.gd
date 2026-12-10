@@ -27,6 +27,7 @@ var m: Node = null                      # Match atual
 var master_url: String = ""
 
 var _peer: MultiplayerPeer = null
+var _allow_lan: bool = false             # LAN (ENet) desligada no jogo; só testes/dev ligam
 var ping_ms: int = -1                   # latência até o host (cliente) — -1 = ainda não medida
 var _ping_t: float = 0.0
 var _lobby_t: float = 0.0
@@ -123,6 +124,8 @@ func host_room(room_name: String, is_public: bool, size: int, port: int = DEFAUL
 	leave()
 	if use_relay():
 		return _host_relay(room_name, is_public, size)
+	if not _allow_lan:
+		return ERR_UNCONFIGURED   # o jogo é online: sem servidor não há sala
 	var enet: ENetMultiplayerPeer = ENetMultiplayerPeer.new()
 	var err: int = enet.create_server(port, 7)
 	if err != OK:
@@ -144,7 +147,7 @@ func host_room(room_name: String, is_public: bool, size: int, port: int = DEFAUL
 
 func _host_relay(room_name: String, is_public: bool, size: int) -> int:
 	var rp: RelayPeer = RelayPeer.new()
-	var err: int = rp.create_host(server_url(), room_name.substr(0, 24), is_public, size, _my_name(), friend_code())
+	var err: int = rp.create_host(server_url(), room_name.substr(0, 24), is_public, size, _my_name(), _token())
 	if err != OK:
 		return err
 	rp.room_ready.connect(_on_relay_ready)
@@ -167,6 +170,20 @@ func _on_relay_ready(code: String) -> void:
 		room["code"] = code
 		status.emit(Game.t("Sala criada! Passe o código %s para os amigos.", "Room created! Share code %s with friends.") % code)
 		lobby_changed.emit()
+
+
+func _token() -> String:
+	return String(Game.account.get("token", ""))
+
+
+## Host: no fim da partida manda o placar e os times ao servidor (ranking online).
+func report_result(sc: Array) -> void:
+	if role != "host" or not (_peer is RelayPeer):
+		return
+	var teams: Dictionary = {}
+	for k: Variant in members.keys():
+		teams[str(k)] = int((members[k] as Dictionary).get("team", 0))
+	(_peer as RelayPeer).send_result({"score": [int(sc[0]), int(sc[1])], "teams": teams})
 
 
 func _reason_text(reason: String) -> String:
@@ -247,7 +264,7 @@ func join_by_code(code: String) -> bool:
 func join_relay(code: String) -> bool:
 	leave()
 	var rp: RelayPeer = RelayPeer.new()
-	if rp.create_client(server_url(), code.strip_edges().to_upper()) != OK:
+	if rp.create_client(server_url(), code.strip_edges().to_upper(), _token()) != OK:
 		join_failed.emit(Game.t("Não foi possível iniciar a conexão.", "Could not start connection."))
 		return false
 	rp.failed.connect(_on_relay_failed)
@@ -859,7 +876,7 @@ func _on_rooms_fetched(result: int, code: int, _headers: PackedStringArray, body
 				d["s"] = d.get("size", 2)
 				d["c"] = d.get("players", 1)
 				d["h"] = d.get("host", "?")
-				d["f"] = d.get("friends", [])
+				d["u"] = String(d.get("hostuser", ""))
 				d["seen"] = Time.get_ticks_msec() + 3600000   # lista do servidor não expira por tempo (é atualizada ao abrir/atualizar)
 				found_rooms["R:" + rc] = d
 		rooms_updated.emit()
