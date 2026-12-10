@@ -27,10 +27,7 @@ func _process(delta: float) -> void:
 
 
 func base_url() -> String:
-	var u: String = String(Game.settings.get("server_url", "")).strip_edges()
-	if u == "":
-		u = String(Net.master_url)
-	return u.rstrip("/")
+	return Net.server_url()
 
 
 func has_server() -> bool:

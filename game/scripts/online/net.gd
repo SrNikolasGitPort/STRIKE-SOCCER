@@ -25,6 +25,8 @@ var found_rooms: Dictionary = {}        # "ip:port" -> {info..., seen}
 var roster: Array = []                  # [{peer, char, team, idx, name}]
 var m: Node = null                      # Match atual
 var master_url: String = ""
+var remote_url: String = ""   # endereço atual do servidor, lido de server.json no GitHub (muda sem precisar de nova versão)
+const POINTER_URL: String = "https://raw.githubusercontent.com/SrNikolasGitPort/STRIKE-SOCCER/main/server.json"
 
 var _peer: MultiplayerPeer = null
 var _allow_lan: bool = false             # LAN (ENet) desligada no jogo; só testes/dev ligam
@@ -52,6 +54,8 @@ func _ready() -> void:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(cfg))
 		if parsed is Dictionary:
 			master_url = String((parsed as Dictionary).get("master_url", ""))
+	remote_url = _safe_url(String(Game.settings.get("server_cache", "")))
+	_fetch_pointer()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected)
@@ -841,9 +845,40 @@ func _http_node() -> HTTPRequest:
 
 
 ## Endereço do servidor (config do jogador > online.json).
+## Prioridade: endereço digitado pelo jogador > servidor fixo do build > endereço publicado em server.json.
 func server_url() -> String:
 	var u: String = String(Game.settings.get("server_url", "")).strip_edges()
-	return (u if u != "" else master_url).rstrip("/")
+	if u == "":
+		u = master_url if master_url != "" else remote_url
+	return u.rstrip("/")
+
+
+static func _safe_url(u: String) -> String:
+	u = u.strip_edges()
+	return u if u.begins_with("https://") and u.length() < 200 and not u.contains(" ") else ""
+
+
+func _fetch_pointer() -> void:
+	if master_url != "":
+		return
+	var h: HTTPRequest = HTTPRequest.new()
+	h.timeout = 8.0
+	add_child(h)
+	h.request_completed.connect(func(result: int, code: int, _hd: PackedStringArray, b: PackedByteArray) -> void:
+		h.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+			return
+		var d: Variant = JSON.parse_string(b.get_string_from_utf8())
+		if d is Dictionary:
+			var nu: String = _safe_url(String((d as Dictionary).get("url", "")))
+			if nu != "" and nu != remote_url:
+				remote_url = nu
+				Game.settings["server_cache"] = nu
+				Game.save_game()
+				found_rooms.clear()
+				rooms_updated.emit())
+	if h.request(POINTER_URL + "?t=" + str(Time.get_unix_time_from_system())) != OK:
+		h.queue_free()
 
 
 func fetch_public_rooms() -> void:
