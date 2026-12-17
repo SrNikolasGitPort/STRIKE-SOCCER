@@ -14,6 +14,7 @@ var pitch: float = 0.0
 var distance: float = 0.0
 
 var _cam: Camera3D
+var _portrait_light: OmniLight3D
 var _focus: Vector3 = Vector3.ZERO
 var _shake: float = 0.0
 var _fov_kick: float = 0.0
@@ -31,6 +32,10 @@ var _cin_h: float = 1.4
 var _cin_fov: float = 50.0
 var _cin_a0: float = 0.0
 var _cin_cfg: Dictionary = {}
+var _return_from: Transform3D
+var _return_fov: float
+var _return_left: float = 0.0
+const RETURN_DURATION: float = 0.24
 
 
 func _ready() -> void:
@@ -40,6 +45,13 @@ func _ready() -> void:
 	_cam.far = 400.0
 	_cam.current = true
 	add_child(_cam)
+	_portrait_light = OmniLight3D.new()
+	_portrait_light.omni_range = 5.8
+	_portrait_light.light_color = Color(0.78, 0.88, 1.0)
+	_portrait_light.light_energy = 1.35
+	_portrait_light.position = Vector3(-0.4, 0.35, -0.55)
+	_portrait_light.hide()
+	_cam.add_child(_portrait_light)
 	pitch = deg_to_rad(Config.f("camera.pitch_deg"))
 	distance = Config.f("camera.distance")
 
@@ -55,6 +67,7 @@ func snap() -> void:
 func cinematic(target: Node3D, duration: float, orbit_deg: float, fov: float, dist: float, height: float) -> void:
 	if target == null:
 		return
+	_return_left = 0.0
 	_cin_target = target
 	_cin_t = 0.0
 	_cin_dur = duration
@@ -70,21 +83,28 @@ func cinematic(target: Node3D, duration: float, orbit_deg: float, fov: float, di
 func cinematic_ex(target: Node3D, cfg: Dictionary, duration: float) -> void:
 	if target == null:
 		return
+	_return_left = 0.0
 	_cin_target = target
 	_cin_t = 0.0
 	_cin_dur = maxf(duration, 0.3)
 	_cin_cfg = cfg
+	_portrait_light.visible = bool(cfg.get("hero_reveal", false))
 	var facing: Vector3 = target.get("facing") if target.get("facing") != null else Vector3.RIGHT
 	_cin_a0 = atan2(facing.z, facing.x) + deg_to_rad(float(cfg.get("a0", 0.0)))
 
 
 func end_cinematic() -> void:
+	if is_instance_valid(_cin_target) and _cam != null:
+		_return_from = _cam.global_transform
+		_return_fov = _cam.fov
+		_return_left = RETURN_DURATION
 	_cin_target = null
 	_cin_cfg = {}
+	_portrait_light.hide()
 
 
 func is_cinematic() -> bool:
-	return _cin_target != null
+	return is_instance_valid(_cin_target)
 
 
 func shake(amount: float) -> void:
@@ -174,7 +194,7 @@ func _process(delta: float) -> void:
 		return
 	if _cin_target != null:
 		if not is_instance_valid(_cin_target):
-			_cin_target = null
+			end_cinematic()
 		else:
 			# usa delta real (a cutscene pode rodar em câmera lenta)
 			_cin_t += delta / maxf(Engine.time_scale, 0.05)
@@ -184,18 +204,27 @@ func _process(delta: float) -> void:
 				var ang: float = _cin_a0 + deg_to_rad(float(_cin_cfg.get("orbit", 90.0))) * ke
 				var dd: float = lerpf(float(_cin_cfg.get("d0", 4.0)), float(_cin_cfg.get("d1", 3.0)), ke)
 				var hh: float = lerpf(float(_cin_cfg.get("h0", 1.0)), float(_cin_cfg.get("h1", 1.5)), ke)
+				var fov: float = lerpf(float(_cin_cfg.get("fov0", 60.0)), float(_cin_cfg.get("fov1", 46.0)), ke)
+				var target_height: float = lerpf(float(_cin_cfg.get("look0", 1.0)), float(_cin_cfg.get("look1", 1.1)), ke)
+				if bool(_cin_cfg.get("hero_reveal", false)):
+					var opening: float = smoothstep(0.40, 0.90, k)
+					var approach: float = smoothstep(0.0, 0.40, k)
+					ang = _cin_a0 + deg_to_rad(float(_cin_cfg.get("orbit", 90.0))) * (0.16 * approach + 0.42 * opening)
+					dd = lerpf(2.45, 1.75, approach) + opening * 2.9
+					hh = lerpf(0.75, 0.72, approach) + opening * clampf(float(_cin_cfg.get("h1", 1.5)), 0.25, 2.3)
+					target_height = lerpf(0.78, 0.25, opening)
+					fov = 43.0 - approach * 7.0 + opening * 20.0
 				var tp: Vector3 = _cin_target.global_position
-				var look: Vector3 = tp + Vector3(0.0, lerpf(float(_cin_cfg.get("look0", 1.0)), float(_cin_cfg.get("look1", 1.1)), ke), 0.0)
+				var look: Vector3 = tp + Vector3(0.0, target_height, 0.0)
 				var cp: Vector3 = tp + Vector3(cos(ang) * dd, hh, sin(ang) * dd)
 				cp.y = maxf(cp.y, 0.15)
-				_cam.fov = lerpf(float(_cin_cfg.get("fov0", 60.0)), float(_cin_cfg.get("fov1", 46.0)), ke) + _fov_kick
+				_cam.fov = fov + _fov_kick
 				_cam.look_at_from_position(cp, look, Vector3.UP)
 				var roll: float = deg_to_rad(float(_cin_cfg.get("roll", 0.0))) * sin(k * PI)
 				if absf(roll) > 0.001:
 					_cam.rotate_object_local(Vector3.BACK, roll)
 				if _cin_t >= _cin_dur:
-					_cin_target = null
-					_cin_cfg = {}
+					end_cinematic()
 				return
 			var e: float = 1.0 - pow(1.0 - k, 2.0)
 			var a: float = _cin_a0 + _cin_orbit * e
@@ -205,7 +234,7 @@ func _process(delta: float) -> void:
 			_cam.fov = lerpf(_cin_fov + 14.0, _cin_fov, e) + _fov_kick
 			_cam.look_at_from_position(cpos, c + Vector3(0.0, 0.2, 0.0), Vector3.UP)
 			if _cin_t >= _cin_dur:
-				_cin_target = null
+				end_cinematic()
 			return
 	var stick: Vector2 = Input.get_vector("cam_left", "cam_right", "cam_up", "cam_down")
 	if stick.length() > 0.05:
@@ -215,6 +244,11 @@ func _process(delta: float) -> void:
 	if locked:
 		_sync_mouse()
 	_apply(delta)
+	if _return_left > 0.0:
+		_return_left = maxf(_return_left - delta, 0.0)
+		var blend: float = smoothstep(0.0, 1.0, 1.0 - _return_left / RETURN_DURATION)
+		_cam.global_transform = _return_from.interpolate_with(_cam.global_transform, blend)
+		_cam.fov = lerpf(_return_fov, _cam.fov, blend)
 
 
 ## 0..1: o quanto a câmera está olhando para cima (vira elevação do chute e das skills).

@@ -86,14 +86,22 @@ static func _cutscene(p: Node, sk: Dictionary, arena: Node) -> void:
 	var human: bool = bool(p.get("is_human"))
 	var big: bool = String(sk.get("cat", "")) != "normal"
 	var col: Color = _color(p)
-	# Sem textos: só VFX/câmera/som. O humano com skill de Despertar ganha a cutscene completa
-	# do próprio personagem; as demais ganham um pulso de aura com o motivo dele.
+	var title: String = Game.skill_name(String(sk.get("id", "")))
 	if human and big:
-		fx.call("cinematic", p, "", "", "", col, "skill")
+		fx.call("cinematic", p, title, "", "", col, "skill")
 	elif human or big:
-		fx.call("aura_pulse", p, big)
+		if big or String(sk.get("effect", "")) in ["vision", "buff", "block", "zone", "mark"]:
+			fx.call("aura_pulse", p, big)
+		if human and not title.is_empty():
+			var hud: Node = arena.get("hud")
+			if hud != null:
+				hud.call("toast", title.to_upper(), col.lightened(0.35))
 		Sfx.play("skill_cast", -3.0)
-	fx.call("burst", arena, (p as Node3D).global_position + Vector3(0, 1.0, 0), col, 22, 6.0, 0.7, 0.6, "star")
+	var effect: String = String(sk.get("effect", ""))
+	if effect in ["dash", "dribble", "evade", "dashshot"]:
+		var dir: Vector3 = (p.get("dsk") as Dictionary).get("base", p.get("facing")) if effect == "dribble" else p.get("dash_dir")
+		if (p as Node3D).global_position.y <= Config.f("player.body_height") * 0.65:
+			fx.call("pitch_cut", arena, (p as Node3D).global_position, dir)
 
 
 ## Roubo em ÁREA (hitbox esférica): quem está conduzindo a bola dentro do raio perde a bola
@@ -169,6 +177,8 @@ static func fire_shot(p: Node, params: Dictionary, arena: Node) -> bool:
 		var to_player: Vector3 = (p as Node3D).global_position - ball.global_position
 		to_player.y = 0.0
 		first_touch = to_player.length_squared() > 0.01 and incoming.dot(to_player.normalized()) >= float(params["first_touch_speed"])
+	# Nagi converte uma bola no ar, dentro do alcance de domínio, num chute baixo.
+	var trap: bool = bool(params.get("trap", false)) and ball.global_position.y >= 0.85 and p.call("ball_in_range", 0.35)
 	var rear_touch: bool = false
 	if params.has("rear_bonus"):
 		var to_ball: Vector3 = ball.global_position - (p as Node3D).global_position
@@ -177,7 +187,7 @@ static func fire_shot(p: Node, params: Dictionary, arena: Node) -> bool:
 		facing.y = 0.0
 		if to_ball.length_squared() > 0.01 and facing.length_squared() > 0.01:
 			rear_touch = facing.normalized().dot(to_ball.normalized()) <= float(params.get("rear_dot", -0.35))
-	if (ball.global_position - (p as Node3D).global_position).length() > Config.f("kick.range") * 0.9:
+	if trap or (ball.global_position - (p as Node3D).global_position).length() > Config.f("kick.range") * 0.9:
 		p.call("snap_ball")
 	var pos: Vector3 = (p as Node3D).global_position
 	var goal: Vector3 = p.get("attack_goal")
@@ -193,6 +203,9 @@ static func fire_shot(p: Node, params: Dictionary, arena: Node) -> bool:
 	var power: float = lerpf(Config.f("kick.min_power"), Config.f("kick.max_power"), float(params.get("power", 0.8)))
 	power *= float(p.call("power_total"))
 	var feedback: String = ""
+	if trap:
+		power *= 1.10
+		feedback = Game.t("DOMÍNIO AÉREO!", "AERIAL TRAP!")
 	if first_touch:
 		power *= maxf(float(params.get("first_touch_bonus", 1.0)), 1.0)
 		feedback = Game.t("CHUTE DE PRIMEIRA!", "FIRST-TIME SHOT!")
@@ -206,7 +219,7 @@ static func fire_shot(p: Node, params: Dictionary, arena: Node) -> bool:
 	var loft: float = float(params.get("loft", Config.f("kick.shot_loft")))
 	if bool(params.get("air", false)):
 		loft = maxf(loft, 0.45)
-	loft += float(p.get("in_elev")) * 0.85
+	loft = 0.04 if trap else loft + float(p.get("in_elev")) * 0.85
 	p.set("in_elev", 0.0)
 	var curve_k: float = float(params.get("curve", 0.0))
 	var curve: float = absf(curve_k) * Config.f("kick.curve_spin") * float(p.call("curve_sign", aim))
@@ -219,11 +232,6 @@ static func fire_shot(p: Node, params: Dictionary, arena: Node) -> bool:
 	p.call("do_kick", Vector3(aim.x, loft, aim.z), power, curve, "skill")
 	p.call("kick_anim_now")
 	Sfx.play("kick_strong", -2.0 if bool(p.get("is_human")) else -6.0)
-	if arena != null:
-		var fx: Node = _fx(arena)
-		if fx != null:
-			fx.call("attach_trail", ball, _color(p), 1.6)
-			fx.call("burst", arena, ball.global_position, _color(p), 18, 7.0, 0.6, 0.5, "glow")
 	return true
 
 
@@ -269,7 +277,7 @@ static func _pass(p: Node, params: Dictionary, arena: Node) -> bool:
 		dir = dir.normalized()
 	var speed: float = Config.f("kick.pass_speed") * float(params.get("speed", 1.1)) * (0.9 + float(p.call("stat", "passe")) / 500.0)
 	var curve: float = absf(float(params.get("curve", 0.0))) * Config.f("kick.curve_spin") * 0.5 * float(p.call("curve_sign", dir))
-	p.call("do_kick", Vector3(dir.x, float(params.get("loft", 0.04)), dir.z), speed, curve, "skill")
+	p.call("do_kick", Vector3(dir.x, float(params.get("loft", 0.04)), dir.z), speed, curve, "skill", true)
 	p.call("kick_anim_now")
 	Sfx.play("pass", -1.0 if bool(p.get("is_human")) else -5.0)
 	if mate != null and params.has("target_buff"):
@@ -287,7 +295,7 @@ static func _dash(p: Node, params: Dictionary, arena: Node) -> void:
 		p.call("add_buff", "magnet", float(params["magnet"]), float(params.get("duration", 1.5)) + 0.5)
 	if params.has("push") and arena != null:
 		for o: Node in _team_players(arena, int(p.get("team")), false):
-			if (o as Node3D).global_position.distance_to((p as Node3D).global_position) < 3.0:
+			if (o as Node3D).global_position.distance_to((p as Node3D).global_position) < 3.0 and not _protected(o):
 				o.call("stun", 0.3)
 				o.set("velocity", dir.normalized() * float(params["push"]) * 0.5)
 	Sfx.play("dash", -2.0)
@@ -305,15 +313,17 @@ static func _evade(p: Node, params: Dictionary) -> void:
 
 
 static func _steal(p: Node, params: Dictionary, arena: Node) -> void:
-	var radius: float = float(params.get("radius", 3.5)) * 1.3
+	var radius: float = float(params.get("radius", 3.5))
 	var pos: Vector3 = (p as Node3D).global_position
 	if _grab(p, radius, arena, 0.8, float(params.get("pull", 0.8))):
 		var fx: Node = _fx(arena)
 		if fx != null:
-			fx.call("shockwave", arena, pos, _color(p), radius * 0.8)
-	p.call("add_buff", "speed", float(params.get("speed", 1.25)), 3.0)
-	p.call("add_buff", "magnet", 0.7, 3.0)
-	Sfx.play("steal", -2.0)
+			fx.call("shockwave", arena, pos, _color(p), radius)
+		p.call("add_buff", "speed", float(params.get("speed", 1.25)), 3.0)
+		p.call("add_buff", "magnet", 0.7, 3.0)
+		Sfx.play("steal", -2.0)
+	else:
+		Sfx.play("whoosh", -8.0)
 
 
 static func _shockwave(p: Node, params: Dictionary, arena: Node) -> void:

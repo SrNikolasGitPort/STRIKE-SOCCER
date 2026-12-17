@@ -121,6 +121,27 @@ func _run() -> void:
 	_check(bool(dribble.get("cut_fx", false)), "efeito de saída é acionado")
 	player.call("_step_dribble", dur)
 	_check((player.get("dsk") as Dictionary).is_empty(), "drible termina")
+	var trap_data: Dictionary = game.call("skill", "nagi_trap_shot")
+	var trap_params: Dictionary = trap_data["params"]
+	player.global_position = Vector3(0, 0.9, 0)
+	player.set("facing", Vector3.RIGHT)
+	ball.global_position = Vector3(0.8, 0.34, 0)
+	_check(bool(skills.call("fire_shot", player, trap_params, arena)), "Nagi mantém a finalização de bola no chão")
+	var ground_speed: float = ball.linear_velocity.length()
+	ball.global_position = Vector3(0.8, 1.3, 0)
+	player.set("in_elev", 0.6)
+	_check(bool(skills.call("fire_shot", player, trap_params, arena)), "Nagi finaliza a bola aérea dentro do alcance")
+	_check(ball.global_position.y < 0.85 and ball.linear_velocity.length() > ground_speed and ball.linear_velocity.y < 3.0, "domínio aéreo baixa a bola e dá potência ao chute rasteiro")
+	var kaiser_params: Dictionary = game.call("skill", "kaiser_impact")["params"]
+	ball.global_position = Vector3(0.8, 0.34, 0)
+	ball.linear_velocity = Vector3.ZERO
+	skills.call("fire_shot", player, kaiser_params, arena)
+	var stationary: float = ball.linear_velocity.length()
+	ball.global_position = Vector3(0.8, 0.34, 0)
+	ball.linear_velocity = Vector3(-6.0, 0.0, 0.0)
+	skills.call("fire_shot", player, kaiser_params, arena)
+	_check(absf(ball.linear_velocity.length() / stationary - 1.1) < 0.01, "Impacto Kaiser recompensa chute de primeira sem aumentar o chute parado")
+
 	_test_defense_and_dribbles(arena, player, ball, skills)
 	Engine.time_scale = 1.0
 	pass_arena.queue_free()
@@ -145,6 +166,18 @@ func _test_defense_and_dribbles(arena: Node, player: Node3D, ball: RigidBody3D, 
 	_check(not skills.call("_grab", player, 4.0, arena), "desarme respeita a imunidade")
 	opponent.set("immune_t", 0.0)
 	_check(skills.call("_grab", player, 4.0, arena) and ball.get_meta("last_team") == 0, "desarme funciona sem proteção")
+
+	(player.get("buffs") as Dictionary).clear()
+	opponent.global_position = Vector3(4.45, 0.9, 0.0)
+	ball.global_position = Vector3(4.45, 0.35, 0.0)
+	ball.linear_velocity = Vector3.ZERO
+	ball.set_meta("last_team", 1)
+	skills.call("_steal", player, {"radius": 4.0}, arena)
+	_check(ball.get_meta("last_team") == 1 and not player.get("buffs").has("speed"), "desarme fora do raio não rouba nem dá bônus")
+	ball.global_position.x = 3.85
+	opponent.global_position.x = 3.85
+	skills.call("_steal", player, {"radius": 4.0}, arena)
+	_check(ball.get_meta("last_team") == 0 and player.get("buffs").has("speed"), "desarme dentro do raio mantém a recompensa")
 
 	ball.linear_velocity = Vector3.ZERO
 	ball.global_position = Vector3(18.0, 0.35, 0.0)

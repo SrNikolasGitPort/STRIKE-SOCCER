@@ -44,46 +44,24 @@ func _ready() -> void:
 	mesh.rings = 12
 	visual.mesh = mesh
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.97, 0.97, 0.97)
-	mat.roughness = 0.55
+	mat.albedo_texture = preload("res://assets/textures/field/ball.png")
+	mat.roughness = 0.68
 	visual.material_override = mat
 	add_child(visual)
 	_build_trail()
 
-	# Marcador de "gomos" escuros para a rotação ficar legível.
-	for i: int in range(6):
-		var patch: MeshInstance3D = MeshInstance3D.new()
-		var pm_mesh: SphereMesh = SphereMesh.new()
-		pm_mesh.radius = _radius * 0.3
-		pm_mesh.height = _radius * 0.6
-		pm_mesh.radial_segments = 8
-		pm_mesh.rings = 4
-		patch.mesh = pm_mesh
-		var dark: StandardMaterial3D = StandardMaterial3D.new()
-		dark.albedo_color = Color(0.1, 0.12, 0.2)
-		patch.material_override = dark
-		var dir: Vector3 = Vector3.ZERO
-		match i:
-			0: dir = Vector3.UP
-			1: dir = Vector3.DOWN
-			2: dir = Vector3.LEFT
-			3: dir = Vector3.RIGHT
-			4: dir = Vector3.FORWARD
-			_: dir = Vector3.BACK
-		patch.position = dir * _radius * 0.86
-		add_child(patch)
 
 
 func _build_trail() -> void:
 	_fx_trail = CPUParticles3D.new()
-	_fx_trail.amount = 48
-	_fx_trail.lifetime = 0.5
+	_fx_trail.amount = 24
+	_fx_trail.lifetime = 0.24
 	_fx_trail.local_coords = false
 	_fx_trail.emitting = false
 	_fx_trail.direction = Vector3.UP
 	_fx_trail.spread = 180.0
 	_fx_trail.initial_velocity_min = 0.0
-	_fx_trail.initial_velocity_max = 0.4
+	_fx_trail.initial_velocity_max = 0.16
 	_fx_trail.gravity = Vector3.ZERO
 	_fx_trail.color = Color(1.0, 1.0, 1.0, 0.8)
 	var ramp: Gradient = Gradient.new()
@@ -95,7 +73,7 @@ func _build_trail() -> void:
 	curve.add_point(Vector2(1.0, 0.1))
 	_fx_trail.scale_amount_curve = curve
 	var q: QuadMesh = QuadMesh.new()
-	q.size = Vector2(0.55, 0.55)
+	q.size = Vector2(0.30, 0.30)
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -115,14 +93,10 @@ func _update_trail() -> void:
 		return
 	var sp: float = linear_velocity.length()
 	var curved: float = clampf(absf(angular_velocity.y) / 30.0, 0.0, 1.0)
-	_fx_trail.emitting = sp > 13.0 or (sp > 8.0 and curved > 0.4)
+	_fx_trail.emitting = sp > 23.0 or (sp > 14.0 and curved > 0.45)
 	if _fx_trail.emitting:
 		var base: Color = get_meta("trail_color", Color(1.0, 1.0, 1.0)) as Color
-		_fx_trail.color = Color(base.r, base.g, base.b, clampf(0.45 + sp / 40.0 + curved * 0.3, 0.0, 1.0))
-		# mudar "amount" realoca o buffer de partículas: só troca entre 2 valores, nunca todo quadro
-		var want_amount: int = 64 if curved > 0.5 else 36
-		if _fx_trail.amount != want_amount:
-			_fx_trail.amount = want_amount
+		_fx_trail.color = Color(base.r, base.g, base.b, clampf(0.21 + sp / 160.0 + curved * 0.14, 0.0, 0.72))
 
 
 var _blob: MeshInstance3D = null

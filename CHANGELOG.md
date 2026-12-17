@@ -8,7 +8,21 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 <!-- coderabbit-ai-generated-section:v1:8816ce8b84c2675e3a6076d21060e69a349930203c18ba9e3043c93f84e06b51 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0fe9b70c58b9f4427d3c7e64ac314ea019012a4bf1a386f187c02ab0a738c9c6 -->
+
+## 1.0.0-rc4 — Arena Noturna
+
+- Gramado e marcações no mesmo material, refletores segmentados e relevo de tecido por qualidade gráfica.
+- Menu, placar, materiais dos personagens, bola e Despertar renovados.
+- Efeitos de habilidade acompanham o contato e a trajetória. Impacto Kaiser e Chute do Colapso recebem novos valores de potência e recarga; desarme fora do alcance não dá bônus.
+
+[Resumo do rework, balanceamento e downloads](docs/releases/v1.0.0-rc4.md)
+
 ## Melhorias em andamento
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - A prévia do chute curvo usa o mesmo sentido de curva aplicado à bola.
 - Redes com fios visíveis e placas do estádio agrupadas em uma malha para reduzir chamadas de desenho.

@@ -77,6 +77,7 @@ func _ready() -> void:
 
 	hud = HudScript.new()
 	add_child(hud)
+	fx.awakening_cinematic_changed.connect(hud.set_cinematic)
 	touch = TouchScript.new()
 	add_child(touch)
 
@@ -124,7 +125,8 @@ func _prewarm_effects() -> void:
 	add_child(cover)
 	var at: Vector3 = Vector3(0.0, 1.2, 0.0)
 	var cc: Color = Color(0.4, 0.7, 1.0, 0.9)
-	fx.impact(self, at, cc, Vector3.RIGHT, 0.4)
+	fx.impact(self, at, cc, Vector3.RIGHT, 0.4, true)
+	fx.pitch_cut(self, at, Vector3.RIGHT, 0.4)
 	fx.ring(self, at, cc, 2.0, 0.3)
 	for spr: String in ["glow", "star", "smoke"]:
 		fx.burst(self, at, cc, 8, 2.0, 0.4, 0.3, spr)
@@ -310,13 +312,22 @@ func convert_to_bot(i: int) -> void:
 	p.set("controls_enabled", true)
 
 
+## Replica apenas a apresentação; posição e velocidade da bola vêm dos snapshots.
+func replicate_skill_impact(pos: Vector3, tint: Color, direction: Vector3, power: float) -> void:
+	if online and not is_client and net != null:
+		net.call("send_event", {"t": "skill_impact", "pos": pos, "tint": tint, "dir": direction.normalized(), "power": power})
+
+
 ## Online (cliente): reage aos eventos enviados pelo host.
 func on_net_event(d: Dictionary) -> void:
 	match String(d.get("t", "")):
+		"skill_impact":
+			fx.impact(self, d["pos"], d["tint"], d["dir"], d["power"], true)
 		"goal":
 			var sc: Array = d.get("score", [0, 0])
 			score = [int(sc[0]), int(sc[1])]
 			state = State.GOAL
+			fx.call("cancel_cinematic")
 			hud.set_score(score[0], score[1])
 			hud.show_message(Game.t("GOOOL!", "GOAAAL!"), Color(1.0, 0.85, 0.25), Config.f("match.goal_celebration_s"))
 			rig.shake(0.6)
@@ -330,14 +341,17 @@ func on_net_event(d: Dictionary) -> void:
 		"awaken":
 			for p: Node in players:
 				if int(p.get("team")) == int(d.get("team", -1)) and int(p.get("index")) == int(d.get("idx", -1)):
-					p.call("awaken", Config.f("awakening.duration_s"))
-					var col: Color = p.call("_aura_color")
-					fx.call("cutscene", "%s — %s" % [String(p.get("display_name")).to_upper(), Game.t("DESPERTAR!", "AWAKENING!")], "gogogo", col, p == human)
-					Sfx.play("awaken")
+					if not bool(p.get("awakened")):
+						p.call("awaken", Config.f("awakening.duration_s"))
+					else:
+						p.call("show_awakening_aura")
+					_present_awakening(p)
+					break
 		"end":
 			var sc2: Array = d.get("score", [0, 0])
 			score = [int(sc2[0]), int(sc2[1])]
 			state = State.FINISHED
+			fx.call("cancel_cinematic")
 			var mine: int = int(human.get("team")) if human != null else 0
 			var won: bool = score[mine] > score[1 - mine]
 			var draw: bool = score[0] == score[1]
@@ -359,14 +373,14 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky: Sky = Sky.new()
 	var sky_mat: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.03, 0.06, 0.2)
-	sky_mat.sky_horizon_color = Color(0.22, 0.28, 0.5)
+	sky_mat.sky_top_color = Color(0.009, 0.019, 0.044)
+	sky_mat.sky_horizon_color = Color(0.13, 0.22, 0.34)
 	sky_mat.ground_horizon_color = Color(0.12, 0.15, 0.3)
 	sky_mat.ground_bottom_color = Color(0.03, 0.04, 0.1)
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
+	env.ambient_light_energy = 0.66
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
@@ -376,7 +390,7 @@ func _build_environment() -> void:
 	add_child(we)
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.14
+	env.adjustment_saturation = 1.04
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.32, 0.4, 0.62)
 	env.fog_density = 0.0016
@@ -387,14 +401,14 @@ func _build_environment() -> void:
 	sun.light_energy = 1.2
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 110.0
-	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.light_color = Color(1.0, 0.94, 0.84)
 	sun.shadow_blur = 1.6
 	add_child(sun)
 	# luz de contorno fria vinda do lado oposto (recorte nos personagens)
 	rim_light = DirectionalLight3D.new()
 	var rim: DirectionalLight3D = rim_light
 	rim.rotation_degrees = Vector3(-28.0, 145.0, 0.0)
-	rim.light_energy = 0.45
+	rim.light_energy = 0.30
 	rim.light_color = Color(0.55, 0.7, 1.0)
 	rim.shadow_enabled = false
 	add_child(rim)
@@ -405,6 +419,8 @@ func _build_environment() -> void:
 func _apply_env_quality() -> void:
 	if env == null:
 		return
+	if field != null:
+		field.apply_quality(Config.quality_level)
 	var high: bool = Config.quality_level >= 2
 	var mid: bool = Config.quality_level >= 1
 	if rim_light != null:
@@ -413,7 +429,7 @@ func _apply_env_quality() -> void:
 	env.glow_intensity = 0.7 if high else 0.5
 	env.glow_bloom = 0.18 if high else 0.08
 	env.glow_hdr_threshold = 0.9
-	env.ssao_enabled = high and not OS.has_feature("mobile")
+	env.ssao_enabled = high and ProjectSettings.get_setting_with_override("rendering/renderer/rendering_method") == "forward_plus"
 	env.ssao_radius = 1.6
 	env.ssao_intensity = 2.0
 	env.ssil_enabled = false
@@ -495,6 +511,7 @@ func _build_stands() -> void:
 
 # ----------------------------------------------------------------- partida
 func _new_match() -> void:
+	fx.call("cancel_cinematic")
 	_was_awake_human = false
 	Sfx.music("match_theme")
 	_goal_token += 1
@@ -644,19 +661,21 @@ func _awaken(p: Node) -> void:
 	if p.get("awake_ids").is_empty() or bool(p.get("awakened")):
 		return
 	p.call("awaken", Config.f("awakening.duration_s"))
-	var col: Color = p.call("_aura_color")
-	var is_human_p: bool = p == human
-	if is_human_p:
-		fx.call("cinematic", p, "", "", "", col, "awaken")
-	else:
-		fx.call("aura_pulse", p, true)
-		Sfx.play("awaken", -3.0)
-	fx.call("shockwave", self, (p as Node3D).global_position, col, 6.0)
-	if is_human_p:
+	_present_awakening(p)
+	if p == human:
 		Game.report_event("awaken", String(p.get("char_id")))
 		_stats["awakens"] = int(_stats["awakens"]) + 1
 	if net != null:
 		net.call("send_event", {"t": "awaken", "team": p.get("team"), "idx": p.get("index")})
+
+
+func _present_awakening(p: Node) -> void:
+	var col: Color = p.call("_aura_color")
+	if p == human:
+		fx.call("cinematic", p, String(p.get("display_name")), "", "", col, "awaken")
+	else:
+		fx.call("signature", p, fx.call("profile_of", p), 0.9, false, true)
+		Sfx.play("awaken", -8.0)
 
 
 func on_flow_full(p: Node) -> void:
@@ -865,6 +884,7 @@ func _on_goal_scored(scoring_team: int) -> void:
 	if state != State.PLAYING or is_client:
 		return
 	state = State.GOAL
+	fx.call("cancel_cinematic")
 	_next_kick = 1 - scoring_team
 	score[scoring_team] += 1
 	hud.set_score(score[0], score[1])
@@ -932,6 +952,7 @@ func _finish_match() -> void:
 	if state == State.FINISHED:
 		return
 	state = State.FINISHED
+	fx.call("cancel_cinematic")
 	for p: Node in players:
 		p.set("controls_enabled", false)
 	hud.set_time(0.0)

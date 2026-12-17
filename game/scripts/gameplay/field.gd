@@ -5,9 +5,8 @@ extends Node3D
 
 signal goal_scored(scoring_team: int)
 
-const GRASS_A: Color = Color(0.16, 0.52, 0.19)
-const GRASS_B: Color = Color(0.10, 0.37, 0.13)
-const LINE_COLOR: Color = Color(0.96, 0.96, 0.96)
+const TURF = preload("res://assets/shaders/stadium_turf.gdshader")
+const TURF_SURFACE = preload("res://assets/textures/field/turf_surface.png")
 const POST_COLOR: Color = Color(0.97, 0.97, 0.97)
 const OUTSIDE_COLOR: Color = Color(0.07, 0.09, 0.16)
 const NET_COLOR: Color = Color(0.8, 0.88, 0.95)
@@ -22,6 +21,7 @@ var wall_t: float
 var line_t: float
 var post_t: float
 var ball_radius: float
+var _turf: ShaderMaterial
 
 
 func _ready() -> void:
@@ -36,11 +36,9 @@ func _ready() -> void:
 	post_t = Config.f("field.post_thickness")
 	ball_radius = Config.f("ball.radius")
 	_build_ground()
-	_build_markings()
 	_build_goals()
 	_build_walls()
 	_build_goal_sensors()
-	_build_details()
 	_build_scenery()
 
 
@@ -114,15 +112,16 @@ func _build_ground() -> void:
 
 	# Piso físico + visual do gramado.
 	_collider(Vector3(0.0, -0.5, 0.0), Vector3(total_x, 1.0, total_z))
-	_box(self, Vector3(0.0, -0.05, 0.0), Vector3(total_x, 0.1, total_z), _mat(GRASS_A))
-
-	# Listras alternadas.
-	var count: int = int(Config.f("field.stripe_count"))
-	var stripe_len: float = length / float(count)
-	for i: int in range(count):
-		if i % 2 == 1:
-			var x: float = -length / 2.0 + stripe_len * (float(i) + 0.5)
-			_box(self, Vector3(x, 0.005, 0.0), Vector3(stripe_len, 0.012, width), _mat(GRASS_B))
+	_turf = ShaderMaterial.new()
+	_turf.shader = TURF
+	_turf.set_shader_parameter("turf_surface", TURF_SURFACE)
+	_turf.set_shader_parameter("pitch_half", Vector2(length, width) * 0.5)
+	_turf.set_shader_parameter("penalty_area", Vector2(Config.f("field.penalty_area_length"), Config.f("field.penalty_area_width")))
+	_turf.set_shader_parameter("goal_area_width", goal_w + 4.0)
+	_turf.set_shader_parameter("stripe_width", length / maxf(Config.f("field.stripe_count"), 1.0))
+	_turf.set_shader_parameter("center_radius", Config.f("field.center_circle_radius"))
+	_turf.set_shader_parameter("line_width", line_t)
+	_box(self, Vector3(0.0, -0.05, 0.0), Vector3(total_x, 0.1, total_z), _turf)
 
 	# Chão escuro ao redor do estádio.
 	_box(self, Vector3(0.0, -0.3, 0.0), Vector3(total_x + 120.0, 0.1, total_z + 120.0), _mat(OUTSIDE_COLOR))
@@ -147,45 +146,9 @@ func _process(delta: float) -> void:
 	_crowd.position.y = absf(sin(_cheer_t)) * amp
 
 
-func _line(center: Vector3, size: Vector3) -> void:
-	_box(self, center + Vector3(0.0, 0.016, 0.0), size, _mat(LINE_COLOR))
-
-
-func _build_markings() -> void:
-	var half_l: float = length / 2.0
-	var half_w: float = width / 2.0
-	# Bordas.
-	_line(Vector3(0.0, 0.0, -half_w), Vector3(length, 0.012, line_t))
-	_line(Vector3(0.0, 0.0, half_w), Vector3(length, 0.012, line_t))
-	_line(Vector3(-half_l, 0.0, 0.0), Vector3(line_t, 0.012, width))
-	_line(Vector3(half_l, 0.0, 0.0), Vector3(line_t, 0.012, width))
-	# Linha do meio.
-	_line(Vector3(0.0, 0.0, 0.0), Vector3(line_t, 0.012, width))
-
-	# Círculo central (anel achatado).
-	var radius: float = Config.f("field.center_circle_radius")
-	var ring: MeshInstance3D = MeshInstance3D.new()
-	var torus: TorusMesh = TorusMesh.new()
-	torus.inner_radius = radius - line_t / 2.0
-	torus.outer_radius = radius + line_t / 2.0
-	torus.rings = 48
-	torus.ring_segments = 4
-	ring.mesh = torus
-	ring.material_override = _mat(LINE_COLOR)
-	ring.scale = Vector3(1.0, 0.05, 1.0)
-	ring.position = Vector3(0.0, 0.02, 0.0)
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ring)
-
-	# Grandes áreas.
-	var pa_len: float = Config.f("field.penalty_area_length")
-	var pa_w: float = Config.f("field.penalty_area_width")
-	for side: float in [-1.0, 1.0]:
-		var edge_x: float = side * half_l
-		var inner_x: float = side * (half_l - pa_len)
-		_line(Vector3(inner_x, 0.0, 0.0), Vector3(line_t, 0.012, pa_w))
-		_line(Vector3((edge_x + inner_x) / 2.0, 0.0, -pa_w / 2.0), Vector3(pa_len, 0.012, line_t))
-		_line(Vector3((edge_x + inner_x) / 2.0, 0.0, pa_w / 2.0), Vector3(pa_len, 0.012, line_t))
+## O preset baixo mantém as marcas, mas sem perturbar a normal da superfície.
+func apply_quality(level: int) -> void:
+	_turf.set_shader_parameter("relief", [0.0, 0.25, 0.48][clampi(level, 0, 2)])
 
 
 # -------------------------------------------------------------------- gols
@@ -283,45 +246,6 @@ func _on_goal_body_entered(body: Node3D, scoring_team: int) -> void:
 		goal_scored.emit(scoring_team)
 
 
-# ----------------------------------------------------------------- detalhes
-
-func _build_details() -> void:
-	var half_l: float = length / 2.0
-	var half_w: float = width / 2.0
-	# Xadrez sutil do gramado (faixas cruzadas).
-	var zc: int = 6
-	var zl: float = width / float(zc)
-	for i: int in range(zc):
-		if i % 2 == 0:
-			_box(self, Vector3(0.0, 0.009, -half_w + zl * (float(i) + 0.5)), Vector3(length, 0.006, zl), _mat(Color(0.0, 0.0, 0.0, 0.05)))
-	# Marcas de pênalti, pequena área e marca central.
-	_line(Vector3(0.0, 0.0, 0.0), Vector3(0.5, 0.012, 0.5))
-	var pa_len: float = Config.f("field.penalty_area_length")
-	for side: float in [-1.0, 1.0]:
-		_line(Vector3(side * (half_l - pa_len * 0.7), 0.0, 0.0), Vector3(0.4, 0.012, 0.4))
-		var sb_len: float = pa_len * 0.45
-		var sb_w: float = goal_w + 4.0
-		var in_x: float = side * (half_l - sb_len)
-		_line(Vector3(in_x, 0.0, 0.0), Vector3(line_t, 0.012, sb_w))
-		_line(Vector3((side * half_l + in_x) / 2.0, 0.0, -sb_w / 2.0), Vector3(sb_len, 0.012, line_t))
-		_line(Vector3((side * half_l + in_x) / 2.0, 0.0, sb_w / 2.0), Vector3(sb_len, 0.012, line_t))
-	# Arcos de canto.
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			var ring: MeshInstance3D = MeshInstance3D.new()
-			var torus: TorusMesh = TorusMesh.new()
-			torus.inner_radius = 0.85
-			torus.outer_radius = 1.0
-			torus.rings = 24
-			torus.ring_segments = 4
-			ring.mesh = torus
-			ring.material_override = _mat(LINE_COLOR)
-			ring.scale = Vector3(1.0, 0.05, 1.0)
-			ring.position = Vector3(sx * half_l, 0.02, sz * half_w)
-			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(ring)
-
-
 # ----------------------------------------------------------------- cenário
 
 func _build_scenery() -> void:
@@ -332,9 +256,9 @@ func _build_scenery() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 7
 	# Faixa de grama externa (gramado maior que o campo).
-	_box(self, Vector3(0.0, -0.06, 0.0), Vector3(out_x * 2.0 + 6.0, 0.08, out_z * 2.0 + 6.0), _mat(Color(0.09, 0.33, 0.12)))
+	_box(self, Vector3(0.0, -0.06, 0.0), Vector3(out_x * 2.0 + 6.0, 0.08, out_z * 2.0 + 6.0), _mat(Color(0.09, 0.23, 0.15)))
 	# Placas de publicidade luminosas.
-	var palette: Array[Color] = [Color(0.2, 0.55, 1.0), Color(1.0, 0.25, 0.3), Color(1.0, 0.85, 0.2), Color(0.95, 0.95, 1.0)]
+	var palette: Array[Color] = [Color(0.04, 0.17, 0.26), Color(0.06, 0.39, 0.52), Color(0.04, 0.22, 0.35), Color(0.82, 0.37, 0.12)]
 	var seg: float = 4.0
 	var board_transforms: Array[Transform3D] = []
 	var board_colors: Array[Color] = []
@@ -359,7 +283,7 @@ func _build_scenery() -> void:
 	_batch_boxes(board_transforms, board_mat, board_colors)
 	# Arquibancadas com torcida (3 degraus) nas quatro bordas.
 	var stand_mat: StandardMaterial3D = _mat(Color(0.12, 0.14, 0.24), 0.9)
-	var crowd_cols: Array[Color] = [Color(0.9, 0.25, 0.25), Color(0.25, 0.5, 0.95), Color(0.95, 0.85, 0.3), Color(0.9, 0.9, 0.95), Color(0.3, 0.8, 0.45)]
+	var crowd_cols: Array[Color] = [Color(0.36, 0.17, 0.16), Color(0.20, 0.33, 0.51), Color(0.45, 0.38, 0.27), Color(0.48, 0.52, 0.57), Color(0.26, 0.42, 0.40)]
 	var mm: MultiMesh = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -398,21 +322,49 @@ func _build_scenery() -> void:
 	crowd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(crowd)
 	_crowd = crowd
-	# Refletores nos cantos.
+	# Quatro torres: cada refletor lê como uma grade de lâmpadas, em dois lotes.
+	var frames: Array[Transform3D] = []
+	var lamps: Array[Transform3D] = []
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			var tx: float = sx * (out_x + 4.0)
 			var tz: float = sz * (out_z + 4.0)
-			_box(self, Vector3(tx, 9.0, tz), Vector3(0.5, 18.0, 0.5), _mat(Color(0.35, 0.37, 0.45), 0.6))
-			_box(self, Vector3(tx, 18.4, tz), Vector3(4.0, 1.6, 0.8), _mat(Color(1.0, 0.98, 0.88), 0.4, 3.0))
+			frames.append(_box_transform(Vector3(tx, 9.0, tz), Vector3(0.48, 18.0, 0.48)))
+			var center: Vector3 = Vector3(tx, 18.1, tz)
+			var toward: Vector3 = Vector3(-tx, -12.0, -tz).normalized()
+			var frame: Basis = Basis.looking_at(toward)
+			frames.append(Transform3D(frame * Basis.IDENTITY.scaled(Vector3(4.65, 2.25, 0.28)), center))
+			for row: int in range(3):
+				for column: int in range(7):
+					var offset: Vector3 = Vector3(0.59 * (column - 3), 0.56 * (row - 1), -0.18)
+					lamps.append(Transform3D(frame * Basis.IDENTITY.scaled(Vector3(0.48, 0.42, 0.12)), center + frame * offset))
+	_batch_boxes(frames, _mat(Color(0.21, 0.24, 0.29), 0.57))
+	_batch_boxes(lamps, _mat(Color(1.0, 0.97, 0.88), 0.55, 2.2))
+	_build_canopy(out_x, out_z)
 	_build_neon(out_x, out_z)
 
 
-## Estádio neon (como no jogo de referência): anéis de LED azul-branco, guirlandas coloridas,
-## faixas "GOAL!!" e telão com o nome do jogo. Tudo emissivo (o glow do ambiente faz o resto).
+## Cobertura e pilares fora da área jogável. Uma malha instanciada para toda a estrutura.
+func _build_canopy(out_x: float, out_z: float) -> void:
+	var frame: Array[Transform3D] = []
+	for side: float in [-1.0, 1.0]:
+		var z: float = side * (out_z + 13.8)
+		frame.append(_box_transform(Vector3(0.0, 11.5, z), Vector3(out_x * 2.0 + 25.0, 0.75, 6.0)))
+		frame.append(_box_transform(Vector3(side * (out_x + 13.8), 11.5, 0.0), Vector3(6.0, 0.75, out_z * 2.0 + 25.0)))
+		for bay: int in range(11):
+			var x: float = lerpf(-out_x - 11.0, out_x + 11.0, float(bay) / 10.0)
+			frame.append(_box_transform(Vector3(x, 5.7, z), Vector3(0.42, 11.4, 0.56)))
+		for bay: int in range(7):
+			var end_z: float = lerpf(-out_z - 9.0, out_z + 9.0, float(bay) / 6.0)
+			frame.append(_box_transform(Vector3(side * (out_x + 13.8), 5.7, end_z), Vector3(0.56, 11.4, 0.42)))
+	_batch_boxes(frame, _mat(Color(0.085, 0.118, 0.16), 0.48))
+
+
+## Estádio neon (como no jogo de referência): anéis de iluminação,
+## faixas de iluminação e telão com o nome do jogo. Tudo emissivo (o glow do ambiente faz o resto).
 func _build_neon(out_x: float, out_z: float) -> void:
-	var neon_a: StandardMaterial3D = _mat(Color(0.35, 0.6, 1.0), 0.4, 3.2)
-	var neon_b: StandardMaterial3D = _mat(Color(0.95, 0.97, 1.0), 0.4, 3.6)
+	var neon_a: StandardMaterial3D = _mat(Color(0.35, 0.6, 1.0), 0.5, 1.15)
+	var neon_b: StandardMaterial3D = _mat(Color(0.95, 0.97, 1.0), 0.5, 1.55)
 	for ring_i: int in range(2):
 		var y: float = 7.2 + float(ring_i) * 1.4
 		var ox: float = out_x + 12.5 + float(ring_i) * 1.2
@@ -422,58 +374,12 @@ func _build_neon(out_x: float, out_z: float) -> void:
 		_box(self, Vector3(0.0, y, oz), Vector3(ox * 2.0, 0.22, 0.22), mat)
 		_box(self, Vector3(-ox, y, 0.0), Vector3(0.22, 0.22, oz * 2.0), mat)
 		_box(self, Vector3(ox, y, 0.0), Vector3(0.22, 0.22, oz * 2.0), mat)
-	# Guirlandas de luzes coloridas (MultiMesh de esferinhas emissivas, em curva suave).
-	var bunting: MultiMesh = MultiMesh.new()
-	bunting.transform_format = MultiMesh.TRANSFORM_3D
-	bunting.use_colors = true
-	var sm: SphereMesh = SphereMesh.new()
-	sm.radius = 0.16
-	sm.height = 0.32
-	sm.radial_segments = 6
-	sm.rings = 3
-	bunting.mesh = sm
-	var cols: Array[Color] = [Color(1.0, 0.3, 0.7), Color(0.3, 1.0, 0.5), Color(1.0, 0.9, 0.25), Color(0.3, 0.8, 1.0), Color(1.0, 0.5, 0.2)]
-	var xf: Array[Transform3D] = []
-	var cc: Array[Color] = []
-	var by: float = 5.6
-	var bx: float = out_x + 10.0
-	var bz: float = out_z + 10.0
-	for sz: float in [-1.0, 1.0]:
-		var x: float = -bx
-		var k: int = 0
-		while x <= bx:
-			var sag: float = 0.6 * sin(fmod(x + bx, 12.0) / 12.0 * PI)
-			xf.append(Transform3D(Basis(), Vector3(x, by - sag, sz * bz)))
-			cc.append(cols[k % cols.size()])
-			k += 1
-			x += 1.3
-	for sx: float in [-1.0, 1.0]:
-		var z: float = -bz
-		var k2: int = 0
-		while z <= bz:
-			var sag2: float = 0.6 * sin(fmod(z + bz, 12.0) / 12.0 * PI)
-			xf.append(Transform3D(Basis(), Vector3(sx * bx, by - sag2, z)))
-			cc.append(cols[k2 % cols.size()])
-			k2 += 1
-			z += 1.3
-	bunting.instance_count = xf.size()
-	for i: int in range(xf.size()):
-		bunting.set_instance_transform(i, xf[i])
-		bunting.set_instance_color(i, cc[i])
-	var bmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
-	bmi.multimesh = bunting
-	var bm: StandardMaterial3D = StandardMaterial3D.new()
-	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bm.vertex_color_use_as_albedo = true
-	bmi.material_override = bm
-	bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(bmi)
-	# Faixas "GOAL!!" diante das arquibancadas.
+	# Faixas de LED diante das arquibancadas.
 	var x2: float = -out_x + 6.0
 	var gi: int = 0
 	while x2 < out_x - 4.0:
 		for sz2: float in [-1.0, 1.0]:
-			_banner(Vector3(x2, 2.2, sz2 * (out_z + 1.9)), 0.0 if sz2 > 0.0 else PI, "GOAL!!", gi)
+			_banner(Vector3(x2, 2.2, sz2 * (out_z + 1.9)), 0.0 if sz2 > 0.0 else PI, "STRIKE  /  ARENA", gi)
 		x2 += 14.0
 		gi += 1
 	# Telões nas duas pontas.
@@ -499,10 +405,10 @@ func _banner(pos: Vector3, yaw: float, text: String, idx: int) -> void:
 	lab.text = text
 	lab.font_size = 120
 	lab.pixel_size = 0.01
-	var cols: Array[Color] = [Color(1.0, 0.85, 0.2), Color(0.4, 0.8, 1.0), Color(1.0, 0.4, 0.6)]
+	var cols: Array[Color] = [Color(0.90, 0.81, 0.64), Color(0.53, 0.78, 0.91), Color(0.77, 0.82, 0.91)]
 	lab.modulate = cols[idx % cols.size()]
 	lab.outline_modulate = Color(0.05, 0.05, 0.2)
-	lab.outline_size = 20
+	lab.outline_size = 9
 	lab.shaded = false
 	lab.position = pos
 	lab.rotation = Vector3(0.0, yaw + PI, 0.0)

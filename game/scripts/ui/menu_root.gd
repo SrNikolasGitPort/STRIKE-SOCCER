@@ -75,18 +75,16 @@ func _build_main() -> Control:
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
 	left.add_theme_constant_override("separation", 10)
 	layout.add_child(left)
-	left.add_child(Kit.label("STRIKE  /  SOCCER", 18, Kit.ACCENT))
-	var headline: Label = Kit.label(Game.t("FAÇA O JOGO
-SER SEU.", "MAKE THE GAME
-YOUR OWN."), 48, Color.WHITE)
+	left.add_child(Kit.label("STRIKE  /  SOCCER    •    01", 17, Kit.ACCENT))
+	var headline: Label = Kit.label(Game.t("ARENA\nNOTURNA", "NIGHT\nARENA"), 64, Color.WHITE)
 	headline.add_theme_constant_override("line_spacing", -8)
 	left.add_child(headline)
-	left.add_child(Kit.label(Game.t("ENTRE EM CAMPO. CRIE SUA JOGADA.", "STEP ON THE PITCH. MAKE YOUR PLAY."), 15, Color(0.67, 0.78, 0.85)))
+	left.add_child(Kit.label(Game.t("Domine a bola. Libere seu Despertar.", "Control the ball. Unleash your Awakening."), 17, Color(0.67, 0.78, 0.85)))
 	var info: Label = Kit.label("%s   /   %s %d   /   %d %s" % [Game.player_name, Game.t("NÍVEL", "LEVEL"), Game.level(), Game.coins, Game.t("MOEDAS", "COINS")], 17, Kit.GOLD)
 	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	left.add_child(info)
 	var play: Button = _main_button(Game.t("JOGAR  →", "PLAY  →"), "mode", Vector2(0, 64), 26)
-	play.add_theme_stylebox_override("normal", Kit.box(Color(0.12, 0.53, 0.68), 5, Color(0.43, 0.9, 1.0), 2))
+	play.add_theme_stylebox_override("normal", Kit.box(Color(0.095, 0.39, 0.71), 4, Color(0.52, 0.78, 1.0), 1))
 	left.add_child(play)
 	for row_data: Array in [
 		[[Game.t("PERSONAGENS", "CHARACTERS"), "select"], ["MULTIPLAYER", "online"]],
@@ -107,12 +105,12 @@ YOUR OWN."), 48, Color.WHITE)
 	hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hero.size_flags_stretch_ratio = 0.85
-	hero.add_theme_stylebox_override("panel", Kit.box(Color(0.025, 0.07, 0.12, 0.88), 6, Color(0.35, 0.75, 0.9, 0.65), 1))
+	hero.add_theme_stylebox_override("panel", Kit.box(Color(0.025, 0.07, 0.13, 0.74), 5, Color(0.41, 0.66, 1.0, 0.54), 1))
 	layout.add_child(hero)
 	var hero_content: VBoxContainer = VBoxContainer.new()
 	hero_content.add_theme_constant_override("separation", 6)
 	hero.add_child(hero_content)
-	hero_content.add_child(Kit.label(Game.t("SEU PERSONAGEM", "YOUR CHARACTER"), 15, Kit.ACCENT))
+	hero_content.add_child(Kit.label(Game.t("ESCALAÇÃO  /  TITULAR", "LINEUP  /  STARTER"), 15, Kit.ACCENT))
 	var portrait_holder: CenterContainer = CenterContainer.new()
 	portrait_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hero_content.add_child(portrait_holder)

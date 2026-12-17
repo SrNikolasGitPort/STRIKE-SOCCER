@@ -23,6 +23,16 @@ func _run() -> void:
 	root.add_child(arena)
 	await physics_frame
 	var player: Node3D = arena.get("human")
+	var field: Node = arena.get("field")
+	var config: Node = root.get_node("Config")
+	var restore_quality: int = config.get("quality_level")
+	arena.call("set_quality_runtime", 0)
+	var turf: ShaderMaterial = field.get("_turf")
+	var jersey: StandardMaterial3D = player.get("_torso_mi").material_override
+	_check(is_zero_approx(float(turf.get_shader_parameter("relief"))) and not jersey.normal_enabled, "qualidade baixa desliga relevo e mantém marcações")
+	arena.call("set_quality_runtime", 2)
+	_check(float(turf.get_shader_parameter("relief")) > 0.0 and jersey.normal_enabled, "qualidade alta ativa os materiais com relevo")
+	arena.call("set_quality_runtime", restore_quality)
 	var torso: MeshInstance3D = player.get("_torso_mi")
 	_check(torso.mesh is CapsuleMesh, "tronco usa geometria arredondada")
 	var arm: Node3D = player.get("_arm_l")
@@ -63,6 +73,38 @@ func _run() -> void:
 	_check(bool(skills.call("fire_shot", player, {"power": 0.8}, arena)), "chute de habilidade executa")
 	var played: Dictionary = sfx.get("_last_play")
 	_check(played.has("kick_strong") and not played.has("kick_light"), "habilidade toca som de chute sem duplicar impacto leve")
+	var velocity_before: Vector3 = ball.linear_velocity
+	var count_before: int = arena.get_child_count()
+	arena.call("on_net_event", {"t": "skill_impact", "pos": ball.global_position, "tint": Color.SKY_BLUE, "dir": Vector3.UP, "power": 1.0})
+	_check(arena.get_child_count() > count_before and ball.linear_velocity == velocity_before, "efeito online é exibido sem alterar a trajetória da bola")
+
+	var rig: Node = arena.get("rig")
+	var card: Control = fx.get("_card")
+	var settings: Dictionary = game.get("settings")
+	settings["reduce_cutscenes"] = true
+	fx.call("cinematic", player, "ISAGI", "", "", Color.SKY_BLUE, "awaken")
+	_check(not rig.call("is_cinematic") and not card.visible and is_equal_approx(Engine.time_scale, 1.0), "modo reduzido preserva câmera e tempo")
+	settings["reduce_cutscenes"] = false
+	fx.set("online", true)
+	fx.call("cinematic", player, "ISAGI", "", "", Color.SKY_BLUE, "awaken")
+	_check(rig.call("is_cinematic") and card.visible and is_equal_approx(Engine.time_scale, 1.0), "Despertar online mostra a cena sem desacelerar")
+	var token: int = fx.get("_cut_token")
+	fx.call("cinematic", player, "SKILL", "", "", Color.WHITE, "skill")
+	_check(fx.get("_cut_token") == token and card.get("_title") == "ISAGI", "técnica não interrompe a revelação do Despertar")
+	fx.call("cancel_cinematic")
+	# Pacote não confiável de estado pode ser aplicado antes do evento.
+	player.set("awakened", true)
+	player.set("awake_left", 5.0)
+	arena.call("on_net_event", {"t": "awaken", "team": player.get("team"), "idx": player.get("index")})
+	_check(rig.call("is_cinematic") and is_equal_approx(float(player.get("awake_left")), 5.0), "evento online ainda mostra a cena após snapshot e preserva a duração autoritativa")
+	player.call("end_awakening")
+	fx.call("cancel_cinematic")
+	fx.set("online", false)
+	fx.call("cinematic", player, "ISAGI", "", "", Color.SKY_BLUE, "awaken")
+	_check(Engine.time_scale < 1.0, "Despertar offline desacelera a preparação")
+	arena.call("_on_goal_scored", 0)
+	_check(not card.visible and not rig.call("is_cinematic") and is_equal_approx(Engine.time_scale, root.get_node("Config").call("f", "match.goal_slowmo_scale")), "gol encerra a cena e assume a câmera lenta")
+	Engine.time_scale = 1.0
 	world.queue_free()
 	arena.queue_free()
 	await process_frame

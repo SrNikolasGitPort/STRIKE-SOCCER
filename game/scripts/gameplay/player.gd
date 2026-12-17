@@ -83,6 +83,7 @@ var recover_t: float = 0.0              # recuperação após carrinho errado
 var dsk: Dictionary = {}                # drible ativo (zigzag, elástico, roleta...)
 var _step_phase: float = 0.0
 var _pose_t: float = 0.0
+var _pose_duration: float = 1.0
 
 var _stats: Dictionary = {}
 var _speed_mult: float = 1.0
@@ -223,10 +224,16 @@ func awaken(duration: float) -> void:
 	awake_left = duration
 	for sid: Variant in awake_ids:
 		cooldowns[String(sid)] = 0.0
-	if arena != null:
-		var fx: Node = arena.get("fx")
-		if fx != null:
-			_aura_node = fx.call("attach_aura", self, _aura_color())
+	show_awakening_aura()
+
+
+## Um snapshot pode chegar antes do evento confiável do Despertar.
+func show_awakening_aura() -> void:
+	if is_instance_valid(_aura_node) or arena == null:
+		return
+	var fx: Node = arena.get("fx")
+	if fx != null:
+		_aura_node = fx.call("attach_aura", self, _aura_color())
 
 
 ## Pose de despertar/cutscene: o modelo levita, inclina o peito para trás e gira.
@@ -235,8 +242,9 @@ func pose(duration: float) -> void:
 		return
 	var base_y: float = _model.position.y
 	_pose_t = duration
+	_pose_duration = duration
 	var tw: Tween = _model.create_tween().set_parallel(true)
-	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.set_trans(Tween.TRANS_SINE)
 	tw.tween_property(_model, "position:y", base_y + 0.35, duration * 0.4).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_model, "rotation:x", 0.35, duration * 0.4).set_ease(Tween.EASE_OUT)
 	tw.chain().tween_interval(duration * 0.3)
@@ -458,20 +466,29 @@ func _merge_parts(node: Node3D) -> void:
 		mi2.free()
 
 
+func set_jersey_detail(enabled: bool) -> void:
+	if is_instance_valid(_torso_mi):
+		var jersey: StandardMaterial3D = _torso_mi.material_override
+		jersey.normal_enabled = enabled
+
+
 func _build_hair(head: Node3D, style: String, hair: Color, accent: Color, has_accent: bool) -> void:
 	if style == "bald":
 		return
-	# Cabelo em blocos (estilo Roblox): topo, nuca, laterais e franja.
-	_part(head, _box(0.4, 0.12, 0.4), hair, Vector3(0.0, 0.2, 0.0))
-	_part(head, _box(0.4, 0.3, 0.1), hair, Vector3(0.0, 0.05, 0.17))
-	_part(head, _box(0.06, 0.2, 0.3), hair, Vector3(-0.2, 0.1, 0.02))
-	_part(head, _box(0.06, 0.2, 0.3), hair, Vector3(0.2, 0.1, 0.02))
+	# Silhueta arredondada e mechas sobrepostas; o cabelo continua na malha única da cabeça.
+	var clump: SphereMesh = _sphere(0.20)
+	clump.radial_segments = 12
+	clump.rings = 5
+	_part(head, clump, hair, Vector3(0.0, 0.115, 0.025), Vector3(1.10, 0.83, 1.03))
+	_part(head, clump, hair, Vector3(0.0, 0.04, 0.12), Vector3(1.02, 0.92, 0.64))
+	for side: float in [-1.0, 1.0]:
+		_part(head, clump, hair, Vector3(side * 0.15, 0.065, 0.018), Vector3(0.37, 0.76, 0.82))
 	var bang: Color = accent if has_accent else hair
-	_part(head, _box(0.4, 0.07, 0.08), bang, Vector3(0.0, 0.17, -0.19))
-	for i: int in range(3):
-		var lock: MeshInstance3D = _part(head, _cone(0.065, 0.16), bang, Vector3((float(i) - 1.0) * 0.12, 0.12, -0.17))
-		(lock.mesh as CylinderMesh).radial_segments = 4
-		lock.rotation.z = PI + (float(i) - 1.0) * 0.18
+	for i: int in range(5):
+		var bias: float = (float(i) - 2.0) * 0.5
+		var lock: MeshInstance3D = _part(head, _cone(0.057, 0.16 + 0.045 * (1.0 - absf(bias))), bang.lightened(0.045 * float(i % 3)), Vector3(bias * 0.15, 0.13 + 0.02 * bias, -0.157))
+		(lock.mesh as CylinderMesh).radial_segments = 5
+		lock.rotation = Vector3(PI - 0.25, 0.0, 0.32 + bias * 0.42)
 	match style:
 		"spiky", "wild":
 			var n: int = 7 if style == "wild" else 5
@@ -520,8 +537,14 @@ func _build_model(visual: Dictionary) -> void:
 	var kit_path: String = TEX + "kits/kit_" + String(kit.get("id", "bluelock")) + ".png"
 	# Silhueta atlética arredondada, com juntas separadas para animação.
 	var torso: MeshInstance3D = _part(_model, _capsule(0.30, 0.70), main, Vector3(0.0, 1.12, 0.0), Vector3(1.0, 1.0, 0.58))
-	torso.material_override = _mat(main, kit_path)
+	var jersey: StandardMaterial3D = _mat(main, kit_path)
+	jersey.normal_texture = preload("res://assets/textures/kits/fabric_normal.png")
+	jersey.normal_scale = 0.38
+	jersey.roughness = 0.84
+	torso.material_override = jersey
+	add_to_group("jersey_detail")
 	_torso_mi = torso
+	set_jersey_detail(Config.quality_level >= Config.Quality.MEDIUM)
 	_torso_base_scale = torso.scale
 	_part(_model, _box(0.64, 0.2, 0.34), shorts, Vector3(0.0, 0.84, 0.0))   # shorts / quadril
 	_part(_model, _box(0.34, 0.05, 0.22), main.lightened(0.35), Vector3(0.0, 1.41, 0.0))   # gola/ombros
@@ -565,8 +588,12 @@ func _build_model(visual: Dictionary) -> void:
 		_part(shin, _capsule(0.11, 0.30), main, Vector3(0.0, -0.17, 0.0), Vector3(1.0, 1.0, 1.06))   # meião
 		_part(shin, _box(0.255, 0.06, 0.275), main.lightened(0.35), Vector3(0.0, -0.06, 0.0))   # faixa do meião
 		_part(shin, _box(0.24, 0.1, 0.26), skin, Vector3(0.0, -0.02, 0.0)).scale = Vector3(0.9, 0.6, 0.9)
-		_part(shin, _box(0.25, 0.12, 0.38), boot_c, Vector3(0.0, -0.34, -0.05))   # chuteira
-		_part(shin, _box(0.255, 0.03, 0.39), Color(0.92, 0.92, 0.95), Vector3(0.0, -0.4, -0.05))   # sola
+		var boot: MeshInstance3D = _part(shin, _capsule(0.117, 0.40), boot_c, Vector3(0.0, -0.34, -0.067), Vector3(1.0, 1.0, 0.54))
+		boot.rotation.x = PI * 0.5
+		_part(shin, _box(0.219, 0.026, 0.33), boot_c.darkened(0.18), Vector3(0.0, -0.397, -0.06))
+		for x: float in [-0.07, 0.07]:
+			for z: float in [-0.17, 0.05]:
+				_part(shin, _box(0.034, 0.028, 0.035), boot_c.lightened(0.23), Vector3(x, -0.419, z))
 		if leg == _leg_l:
 			_shin_l = shin
 		else:
@@ -1049,7 +1076,7 @@ func curve_sign(aim: Vector3) -> float:
 
 
 ## Sensação de impacto: tremor curto + FOV punch (só quem joga) e poeira de grama no pé.
-func _kick_feel(kind: String, speed: float) -> void:
+func _kick_feel(kind: String, speed: float, direction: Vector3) -> void:
 	if arena == null or kind == "pass":
 		return
 	var power_k: float = clampf(speed / 45.0, 0.2, 1.0)
@@ -1061,17 +1088,19 @@ func _kick_feel(kind: String, speed: float) -> void:
 	var fxn: Node = arena.get("fx")
 	if fxn != null and power_k > 0.55:
 		var hit_p: Vector3 = ball.global_position if ball != null else global_position
-		fxn.call("impact", arena, hit_p, _aura_color(), Vector3(facing.x, 0.0, facing.z), power_k * (1.3 if kind == "skill" else 1.0))
-	if fxn != null and power_k > 0.45:
-		fxn.call("burst", arena, global_position + Vector3(0.0, -0.8, 0.0), Color(0.78, 0.82, 0.6), int(6.0 + 10.0 * power_k), 3.0, 0.35, 0.45, "smoke")
+		var tint: Color = _aura_color()
+		fxn.call("impact", arena, hit_p, tint, direction, power_k, kind == "skill")
+		if kind == "skill" and arena.has_method("replicate_skill_impact"):
+			arena.call("replicate_skill_impact", hit_p, tint, direction, power_k)
 
 
-func do_kick(direction: Vector3, speed: float, spin_y: float, kind: String) -> void:
+func do_kick(direction: Vector3, speed: float, spin_y: float, kind: String, skill_pass: bool = false) -> void:
 	if ball == null:
 		return
 	ball.set_meta("trail_color", _aura_color())
 	ball.call("kick", direction, speed, spin_y)
-	_kick_feel(kind, speed)
+	if not skill_pass:
+		_kick_feel(kind, speed, direction)
 	ball.set_meta("last_team", team)
 	ball.set_meta("last_char", char_id)
 	ball.set_meta("last_player", index)
@@ -1252,7 +1281,7 @@ func _step_dribble(delta: float) -> void:
 				if not bool(dsk["cut_fx"]):
 					dsk["cut_fx"] = true
 					if arena != null and arena.get("fx") != null:
-						arena.get("fx").call("ring", arena, global_position, _aura_color(), 2.0, 0.3)
+						arena.get("fx").call("pitch_cut", arena, global_position, base.rotated(Vector3.UP, deg_to_rad(ang) * side_s), 1.15)
 					Sfx.play("elastic_cut", -6.0 if is_human else -10.0)
 		"roulette":
 			dir = (base.rotated(Vector3.UP, TAU * k * side_s) * 0.8 + base * 0.6).normalized()
@@ -1519,6 +1548,12 @@ func _animate(delta: float) -> void:
 	elif recover_t > 0.0:
 		tilt = 0.45
 	_pose_t = maxf(_pose_t - delta, 0.0)
+	if _pose_t > 0.0:
+		var gesture: float = sin(PI * _pose_t / _pose_duration)
+		_arm_l.rotation.x = lerpf(_arm_l.rotation.x, -0.42, gesture)
+		_arm_r.rotation.x = lerpf(_arm_r.rotation.x, -0.58, gesture)
+		_arm_l.rotation.z = lerpf(_arm_l.rotation.z, 0.75, gesture)
+		_arm_r.rotation.z = lerpf(_arm_r.rotation.z, -0.75, gesture)
 	if _model != null and _pose_t <= 0.0:
 		_model.rotation.x = lerpf(_model.rotation.x, tilt, clampf(18.0 * delta, 0.0, 1.0))
 		var bounce: float = absf(sin(_anim_time)) * amount * 0.035 if tilt < 0.1 else 0.0

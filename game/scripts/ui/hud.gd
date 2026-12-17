@@ -5,6 +5,9 @@ extends CanvasLayer
 signal pause_requested
 
 var _score: Label
+var _score_plate: Panel
+var _blue_name: Label
+var _red_name: Label
 var _time: Label
 var _message: Label
 var _fps: Label
@@ -34,8 +37,26 @@ func _ready() -> void:
 	_root = root
 	KitScript.apply_safe(root)
 
-	_score = _label(root, 38, Control.PRESET_CENTER_TOP, Vector2(-300.0, 8.0), Vector2(600.0, 52.0))
-	_time = _label(root, 26, Control.PRESET_CENTER_TOP, Vector2(-120.0, 58.0), Vector2(240.0, 34.0))
+	var plate: Panel = Panel.new()
+	_score_plate = plate
+	_place(plate, Control.PRESET_CENTER_TOP, Vector2(-212, 16), Vector2(424, 62))
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frame: StyleBoxFlat = StyleBoxFlat.new()
+	frame.bg_color = Color(0.024, 0.045, 0.078, 0.94)
+	frame.border_color = Color(0.42, 0.64, 0.75, 0.55)
+	frame.set_border_width_all(1)
+	frame.set_corner_radius_all(6)
+	plate.add_theme_stylebox_override("panel", frame)
+	root.add_child(plate)
+	_blue_name = _label(root, 18, Control.PRESET_CENTER_TOP, Vector2(-199, 20), Vector2(119, 52))
+	_blue_name.add_theme_color_override("font_color", Color("#79DCFF"))
+	_blue_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_red_name = _label(root, 18, Control.PRESET_CENTER_TOP, Vector2(80, 20), Vector2(119, 52))
+	_red_name.add_theme_color_override("font_color", Color("#FFA98B"))
+	_red_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_score = _label(root, 33, Control.PRESET_CENTER_TOP, Vector2(-80, 15), Vector2(160, 40))
+	_time = _label(root, 15, Control.PRESET_CENTER_TOP, Vector2(-80, 52), Vector2(160, 19))
+	_time.add_theme_color_override("font_color", Color("#AFC5D7"))
 	_fps = _label(root, 16, Control.PRESET_TOP_RIGHT, Vector2(-190.0, 10.0), Vector2(110.0, 24.0))
 	_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_message = _label(root, 88, Control.PRESET_CENTER, Vector2(-520.0, -90.0), Vector2(1040.0, 130.0))
@@ -210,6 +231,13 @@ func _bar(parent: Control, preset: int, offset: Vector2, size: Vector2, color: C
 	return b
 
 
+## Mantém a pausa e os controles de habilidade disponíveis durante a cena.
+func set_cinematic(active: bool) -> void:
+	var alpha: float = 0.0 if active else 1.0
+	for control: Control in [_score_plate, _score, _time, _blue_name, _red_name, _message, _cross, _awake_label, _stamina_bar, _flow_bar]:
+		control.self_modulate.a = alpha
+
+
 func set_team_names(a: String, b: String) -> void:
 	_names = [a, b]
 	set_score(_last_score[0], _last_score[1])
@@ -217,7 +245,9 @@ func set_team_names(a: String, b: String) -> void:
 
 func set_score(blue: int, red: int) -> void:
 	_last_score = [blue, red]
-	_score.text = "%s  %d  -  %d  %s" % [_names[0], blue, red, _names[1]]
+	_blue_name.text = _names[0]
+	_red_name.text = _names[1]
+	_score.text = "%d  :  %d" % [blue, red]
 
 
 @warning_ignore("integer_division")

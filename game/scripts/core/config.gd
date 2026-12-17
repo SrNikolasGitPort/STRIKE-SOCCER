@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Config": carrega os valores balanceáveis de res://data/config/*.json.
 ## Nenhum número mágico no código de gameplay: tudo vem daqui (Config.f("secao.chave")).
 
-const VERSION: String = "1.0.0-rc3"
+const VERSION: String = "1.0.0-rc4"
 const GAMEPLAY_PATH: String = "res://data/config/gameplay.json"
 const RARITIES_PATH: String = "res://data/config/rarities.json"
 const CHARACTERS_DIR: String = "res://data/characters/"
@@ -129,6 +129,7 @@ func apply_quality(level: int, viewport: Viewport, light: DirectionalLight3D) ->
 	# Sem sombra real (Baixo), os jogadores ganham sombra "blob" barata para ler a posição.
 	if is_inside_tree():
 		get_tree().call_group("blob_shadow", "set_visible", level == Quality.LOW)
+		get_tree().call_group("jersey_detail", "set_jersey_detail", level >= Quality.MEDIUM)
 
 
 func _load_json(path: String) -> Dictionary:
