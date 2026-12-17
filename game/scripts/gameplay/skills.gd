@@ -102,17 +102,21 @@ static func _grab(p: Node, radius: float, arena: Node, stun_s: float = 0.7, pull
 	var ball: RigidBody3D = p.get("ball")
 	var pos: Vector3 = (p as Node3D).global_position
 	var team: int = int(p.get("team"))
-	var victim: Node = null
-	var best: float = radius
+	var holder: Node = null
+	var best: float = INF
 	for o: Node in _team_players(arena, team, false):
-		if str(o.get("role")) == "keeper":
+		if str(o.get("role")) == "keeper" or not bool(o.call("has_ball")):
 			continue
-		var d: float = (o as Node3D).global_position.distance_to(pos)
-		if d < best and bool(o.call("has_ball")) and float(o.get("shield_t")) <= 0.0:
+		var d: float = (o as Node3D).global_position.distance_squared_to(ball.global_position)
+		if d < best:
 			best = d
-			victim = o
-	var loose: bool = victim == null and ball.global_position.distance_to(pos) < radius and int(ball.get_meta("last_team", -1)) != team
-	if victim == null and not loose:
+			holder = o
+	var victim: Node = null
+	if holder != null:
+		if (holder as Node3D).global_position.distance_to(pos) >= radius or _protected(holder):
+			return false
+		victim = holder
+	elif ball.global_position.distance_to(pos) >= radius or int(ball.get_meta("last_team", -1)) == team:
 		return false
 	if victim != null:
 		victim.call("stun", stun_s)
@@ -127,11 +131,18 @@ static func _grab(p: Node, radius: float, arena: Node, stun_s: float = 0.7, pull
 	ball.linear_velocity = dir.normalized() * minf(dir.length() * 6.0, 6.0 + 7.0 * pull)
 	ball.set_meta("last_team", team)
 	ball.set_meta("last_char", String(p.get("char_id")))
+	ball.set_meta("last_player", int(p.get("index")))
+	ball.set_meta("last_skill", "")
+	ball.set_meta("last_awake", false)
 	p.emit_signal("stole_ball", p)
 	p.call("add_flow", 6.0)
 	p.set_meta("did_steal", true)
 	p.set_meta("steal_victim", victim)
 	return true
+
+
+static func _protected(player: Node) -> bool:
+	return float(player.get("immune_t")) > 0.0 or float(player.get("shield_t")) > 0.0
 
 
 static func _steal_cutscene(p: Node, arena: Node) -> void:
@@ -311,7 +322,7 @@ static func _shockwave(p: Node, params: Dictionary, arena: Node) -> void:
 	for o: Node in _team_players(arena, int(p.get("team")), false):
 		var d: Vector3 = (o as Node3D).global_position - pos
 		d.y = 0.0
-		if d.length() < radius:
+		if d.length() < radius and not _protected(o):
 			o.call("stun", float(params.get("stun", 0.5)))
 			o.set("velocity", d.normalized() * float(params.get("knock", 3.0)) * 3.0)
 			if float(params.get("stun", 0.5)) >= 1.0 and o.has_method("knockdown"):
@@ -436,10 +447,12 @@ static func _mark(p: Node, params: Dictionary, arena: Node) -> void:
 
 static func _copy(p: Node, params: Dictionary, arena: Node) -> bool:
 	var pool: Array = []
+	var can_shoot: bool = p.call("ball_in_range", Config.f("skills.shot_range") - Config.f("kick.range"))
 	for o: Node in _team_players(arena, int(p.get("team")), false):
 		for sid: Variant in o.get("skill_ids"):
 			var s: Dictionary = Game.skill(String(sid))
-			if String(s.get("effect", "")) in ["shot", "dash", "evade", "buff"]:
+			var effect: String = String(s.get("effect", ""))
+			if effect in ["dash", "evade", "buff"] or (effect == "shot" and can_shoot):
 				pool.append(s)
 	if pool.is_empty():
 		return false

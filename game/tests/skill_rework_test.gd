@@ -121,9 +121,53 @@ func _run() -> void:
 	_check(bool(dribble.get("cut_fx", false)), "efeito de saída é acionado")
 	player.call("_step_dribble", dur)
 	_check((player.get("dsk") as Dictionary).is_empty(), "drible termina")
+	_test_defense_and_dribbles(arena, player, ball, skills)
 	Engine.time_scale = 1.0
 	pass_arena.queue_free()
 	arena.queue_free()
 	await process_frame
 	print("Rework de skills: %d falha(s)" % failures)
 	quit(1 if failures > 0 else 0)
+
+func _test_defense_and_dribbles(arena: Node, player: Node3D, ball: RigidBody3D, skills: GDScript) -> void:
+	var opponent: Node3D = arena.call("spawn_player", "isagi", 1, 1, "bot")
+	opponent.global_position = Vector3(2.0, 0.9, 0.0)
+	player.global_position = Vector3(0.0, 0.9, 0.0)
+	ball.global_position = Vector3(2.1, 0.35, 0.0)
+	ball.linear_velocity = Vector3.ZERO
+	ball.set_meta("last_team", 1)
+	opponent.set("shield_t", 2.0)
+	_check(not skills.call("_grab", player, 4.0, arena), "desarme respeita o escudo")
+	skills.call("_shockwave", player, {"radius": 4.0}, arena)
+	_check(ball.get_meta("last_team") == 1 and (opponent.get("velocity") as Vector3).is_zero_approx(), "onda não rouba nem empurra jogador protegido")
+	opponent.set("shield_t", 0.0)
+	opponent.set("immune_t", 2.0)
+	_check(not skills.call("_grab", player, 4.0, arena), "desarme respeita a imunidade")
+	opponent.set("immune_t", 0.0)
+	_check(skills.call("_grab", player, 4.0, arena) and ball.get_meta("last_team") == 0, "desarme funciona sem proteção")
+
+	ball.linear_velocity = Vector3.ZERO
+	ball.global_position = Vector3(18.0, 0.35, 0.0)
+	player.call("start_dribble", "nutmeg", 1.0, 1.0, 30.0, 2.0, 0.0, Vector3.RIGHT)
+	player.call("_step_dribble", 0.3)
+	_check(ball.linear_velocity.is_zero_approx(), "caneta não move a bola à distância")
+	ball.global_position = Vector3(1.0, 0.35, 0.0)
+	player.call("_step_dribble", 0.1)
+	_check(ball.linear_velocity.x > 0.0, "caneta move a bola próxima sob controle")
+
+	var sides: Array[float] = []
+	for side: float in [-1.0, 1.0]:
+		player.call("start_dribble", "feint", 1.0, 1.0, 30.0, 2.0, 0.0, Vector3.RIGHT)
+		(player.get("dsk") as Dictionary)["side"] = side
+		player.call("_step_dribble", 0.2)
+		sides.append((player.get("dash_dir") as Vector3).z)
+	_check(sides[0] * sides[1] < 0.0, "finta pode sair para os dois lados")
+
+	ball.global_position = Vector3(18.0, 0.35, 0.0)
+	opponent.set("skill_ids", ["isagi_direct_shot", "isagi_offball"])
+	seed(17)
+	var copies: int = 0
+	for i: int in range(8):
+		if skills.call("_copy", player, {}, arena):
+			copies += 1
+	_check(copies == 8, "cópia escolhe habilidades executáveis mesmo longe da bola")

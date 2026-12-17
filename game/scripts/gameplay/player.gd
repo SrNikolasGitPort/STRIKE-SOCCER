@@ -1259,17 +1259,21 @@ func _step_dribble(delta: float) -> void:
 			spd *= 0.85
 		"feint":
 			if k < 0.38:
-				ang = -amp * side_s
+				ang = -amp
 				spd *= 0.4
 			else:
-				ang = amp * 0.25 * side_s * (1.0 - k)
+				ang = amp * 0.25 * (1.0 - k)
 				spd *= 1.2
 		"nutmeg":
 			spd *= 1.25 if k > 0.15 else 0.7
-			if not bool(dsk["pushed"]) and k > 0.15 and ball != null:
+			if not bool(dsk["pushed"]) and k > 0.15 and has_ball() and ball.global_position.y < 1.0:
 				dsk["pushed"] = true
 				ball.linear_velocity = base * 12.0 + Vector3(0.0, 1.5, 0.0)
 				ball.set_meta("last_team", team)
+				ball.set_meta("last_char", char_id)
+				ball.set_meta("last_player", index)
+				ball.set_meta("last_skill", "")
+				ball.set_meta("last_awake", awakened)
 	if ang != 0.0:
 		dir = base.rotated(Vector3.UP, deg_to_rad(ang) * side_s)
 	spd = minf(spd, 1.3)

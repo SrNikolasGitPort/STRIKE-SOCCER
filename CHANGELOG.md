@@ -20,7 +20,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Drible Elástico do Bachira tem finta, corte e aceleração; Calcanhar Reverso do Isagi é mais forte com a bola atrás.
 - Passes especiais aplicam o bônus ao parceiro escolhido; chutes atrasados preservam a habilidade de origem.
 - Modelos usam formas arredondadas e preservam as cores das mangas; corrida e chute receberam ajustes de animação.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:86b5e64617be63128f360ae31378289b4e39d3fdcc822de9f22d518a42276d78 -->
+
 - Chutes fortes têm traço direcional e o Drible Elástico recebeu som próprio; removido impacto sonoro duplicado de habilidades.
+- RC3: a caneta exige controle da bola ao alcance, a finta respeita o lado escolhido, e desarmes de habilidade e ondas de choque respeitam escudo e imunidade. Reo só sorteia chutes que pode executar.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 
 <!-- /coderabbit-ai-generated:v1 -->
