@@ -2,7 +2,7 @@ name: Build (Windows + Android)
 
 on:
   push:
-    branches: [main]
+    branches: [main, coderabbit/continue-web-ui-task/d7e21822]
   pull_request:
   workflow_dispatch:
   workflow_call:
