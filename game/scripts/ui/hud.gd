@@ -352,9 +352,19 @@ func _update_slot(i: int, awake: bool, n_norm: int) -> void:
 	panel.visible = sid != "" or i < n_norm
 	var left: float = float(_player.call("cooldown_left", i))
 	var cd: Label = slot["cd"]
-	var usable: bool = sid != "" and (i < n_norm or awake)
-	cd.text = "%.0f" % ceilf(left) if left > 0.05 and usable else ""
-	panel.modulate = Color(1, 1, 1, 1.0 if usable and left <= 0.05 else 0.45)
+	var locked: bool = sid != "" and i >= n_norm and not awake
+	var usable: bool = sid != "" and not locked
+	if locked:
+		cd.text = Game.t("FLUXO", "FLOW")
+	else:
+		cd.text = "%.0f" % ceilf(left) if left > 0.05 and usable else ""
+	var text_size: int = 12 if locked else int(panel.size.x * 0.4)
+	if cd.get_theme_font_size("font_size") != text_size:
+		cd.add_theme_font_size_override("font_size", text_size)
+	var text_color: Color = Color(1.0, 0.9, 0.45) if locked else Color.WHITE
+	if cd.get_theme_color("font_color") != text_color:
+		cd.add_theme_color_override("font_color", text_color)
+	panel.modulate = Color(1, 1, 1, 0.75 if locked else (1.0 if usable and left <= 0.05 else 0.45))
 
 
 func toast(text: String, color: Color = Color.WHITE) -> void:

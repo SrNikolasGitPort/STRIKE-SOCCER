@@ -132,9 +132,7 @@ func _process(_delta: float) -> void:
 	if shooting:
 		var aim: Vector3 = h.call("aim_direction")
 		var wish: Vector3 = h.get("in_wish")
-		var curve: float = 0.0
-		if wish.length() > 0.3:
-			curve = clampf(aim.cross(wish.normalized()).y, -1.0, 1.0) * Config.f("kick.curve_spin")
+		var curve: float = float(h.call("shot_curve", aim, wish))
 		var dir: Vector3 = Vector3(aim.x, float(h.call("shot_loft")), aim.z).normalized()
 		var speed: float = float(h.call("shot_power", maxf(float(h.get("charge")), 0.1)))
 		sim = simulate(ball.global_position, dir * speed, curve, total, step, 2 if advanced else 1)

@@ -5,6 +5,8 @@
   "cat": "normal",
   "name_pt": "Chute Direto",
   "name_en": "Direct Shot",
+  "desc_pt": "Mais forte ao finalizar de primeira um passe que vem na sua direção.",
+  "desc_en": "Stronger when striking a pass coming toward you first time.",
   "jp": "",
   "effect": "shot",
   "cooldown": 6.0,
@@ -13,7 +15,9 @@
   "params": {
    "power": 0.92,
    "loft": 0.08,
-   "aim": 0.8
+   "aim": 0.8,
+   "first_touch_speed": 3.0,
+   "first_touch_bonus": 1.12
   }
  },
  "isagi_backheel": {
@@ -22,6 +26,8 @@
   "cat": "normal",
   "name_pt": "Calcanhar Reverso",
   "name_en": "Reverse Back Heel Shot",
+  "desc_pt": "Ganha potência ao finalizar com a bola atrás do jogador.",
+  "desc_en": "Gains power when striking the ball from behind the player.",
   "jp": "",
   "effect": "shot",
   "cooldown": 8.0,
@@ -31,7 +37,9 @@
    "power": 0.8,
    "loft": 0.05,
    "aim": 1.0,
-   "goal_aim": true
+   "goal_aim": true,
+   "rear_bonus": 1.12,
+   "rear_dot": -0.35
   }
  },
  "isagi_offball": {
@@ -590,13 +598,15 @@
   "cat": "normal",
   "name_pt": "Drible Elástico",
   "name_en": "Elastic Dribbling",
+  "desc_pt": "Finta para um lado, corta para o outro e acelera na saída.",
+  "desc_en": "Feint one way, cut the other and accelerate out.",
   "jp": "",
   "effect": "dribble",
   "cooldown": 7.0,
   "ono": "hyu",
   "ref": "A CONFIRMAR",
   "params": {
-   "pattern": "elastic",
+   "pattern": "elastic_cut",
    "duration": 1.3,
    "speed": 1.45,
    "amp": 58,

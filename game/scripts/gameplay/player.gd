@@ -101,6 +101,7 @@ var _shin_r: Node3D
 var _fore_l: Node3D
 var _fore_r: Node3D
 var _torso_mi: Node3D
+var _torso_base_scale: Vector3 = Vector3.ONE
 var _head_n: Node3D
 var _label: Label3D
 var _idle_t: float = 0.0
@@ -274,10 +275,15 @@ func skill_at(slot: int) -> String:
 func try_skill(slot: int) -> bool:
 	if stun_t > 0.0 or silence_t > 0.0 or _gcd > 0.0:
 		return false
-	if slot >= skill_ids.size() and not awakened:
-		return false
 	var sid: String = skill_at(slot)
-	if sid == "" or float(cooldowns.get(sid, 0.0)) > 0.0:
+	if sid == "":
+		return false
+	if slot >= skill_ids.size() and not awakened:
+		_skill_notice(Game.t("Ative o Despertar para usar esta habilidade", "Awaken to use this skill"))
+		return false
+	var remaining: float = float(cooldowns.get(sid, 0.0))
+	if remaining > 0.0:
+		_skill_notice(Game.t("Habilidade em recarga: %.1fs", "Skill on cooldown: %.1fs") % remaining)
 		return false
 	var sk: Dictionary = Game.skill(sid)
 	if sk.is_empty():
@@ -293,11 +299,21 @@ func try_skill(slot: int) -> bool:
 		skill_used.emit(self, sid)
 	else:
 		_gcd = 0.2
-		if is_human and arena != null:
-			var hud: Node = arena.get("hud")
-			if hud != null:
-				hud.call("toast", Game.t("Chegue perto da bola para usar essa skill", "Get close to the ball to use this skill"), Color(1.0, 0.7, 0.4))
+		var effect: String = String(sk.get("effect", ""))
+		if effect in ["shot", "multishot", "pass"]:
+			_skill_notice(Game.t("Chegue perto da bola para usar esta habilidade", "Get close to the ball to use this skill"))
+		elif effect == "copy":
+			_skill_notice(Game.t("Não foi possível copiar uma habilidade agora", "Could not copy a skill right now"))
+		else:
+			_skill_notice(Game.t("Habilidade indisponível agora", "Skill unavailable right now"))
 	return ok
+
+
+func _skill_notice(message: String) -> void:
+	if is_human and arena != null:
+		var hud: Node = arena.get("hud")
+		if hud != null:
+			hud.call("toast", message, Color(1.0, 0.7, 0.4))
 
 
 # --------------------------------------------------------------- modelo
@@ -395,7 +411,7 @@ func _merge_parts(node: Node3D) -> void:
 	for c: Node in node.get_children():
 		if c is MeshInstance3D and c.has_meta("col") and c != _torso_mi:
 			kids.append(c as MeshInstance3D)
-	if kids.size() < 2:
+	if kids.is_empty():
 		return
 	var verts: PackedVector3Array = PackedVector3Array()
 	var norms: PackedVector3Array = PackedVector3Array()
@@ -452,6 +468,10 @@ func _build_hair(head: Node3D, style: String, hair: Color, accent: Color, has_ac
 	_part(head, _box(0.06, 0.2, 0.3), hair, Vector3(0.2, 0.1, 0.02))
 	var bang: Color = accent if has_accent else hair
 	_part(head, _box(0.4, 0.07, 0.08), bang, Vector3(0.0, 0.17, -0.19))
+	for i: int in range(3):
+		var lock: MeshInstance3D = _part(head, _cone(0.065, 0.16), bang, Vector3((float(i) - 1.0) * 0.12, 0.12, -0.17))
+		(lock.mesh as CylinderMesh).radial_segments = 4
+		lock.rotation.z = PI + (float(i) - 1.0) * 0.18
 	match style:
 		"spiky", "wild":
 			var n: int = 7 if style == "wild" else 5
@@ -498,26 +518,26 @@ func _build_model(visual: Dictionary) -> void:
 	add_child(_model)
 
 	var kit_path: String = TEX + "kits/kit_" + String(kit.get("id", "bluelock")) + ".png"
-	# Estilo Roblox: tronco, membros e cabeça em blocos; rosto anime em decalque.
-	var torso: MeshInstance3D = _part(_model, _box(0.62, 0.64, 0.32), main, Vector3(0.0, 1.12, 0.0))
+	# Silhueta atlética arredondada, com juntas separadas para animação.
+	var torso: MeshInstance3D = _part(_model, _capsule(0.30, 0.70), main, Vector3(0.0, 1.12, 0.0), Vector3(1.0, 1.0, 0.58))
 	torso.material_override = _mat(main, kit_path)
 	_torso_mi = torso
+	_torso_base_scale = torso.scale
 	_part(_model, _box(0.64, 0.2, 0.34), shorts, Vector3(0.0, 0.84, 0.0))   # shorts / quadril
-	_part(_model, _box(0.64, 0.06, 0.34), main.lightened(0.35), Vector3(0.0, 1.41, 0.0))   # gola/ombros
+	_part(_model, _box(0.34, 0.05, 0.22), main.lightened(0.35), Vector3(0.0, 1.41, 0.0))   # gola/ombros
 	_part(_model, _box(0.64, 0.05, 0.345), main.darkened(0.25), Vector3(0.0, 0.96, 0.0))   # barra da camisa
 
 	var head: Node3D = _pivot(_model, Vector3(0.0, 1.62, 0.0))
 	_head_n = head
-	var skull: MeshInstance3D = _part(head, _box(0.36, 0.36, 0.36), skin, Vector3.ZERO)
-	skull.scale = Vector3(1.0, 1.0, 1.0)
-	_part(head, _box(0.1, 0.08, 0.1), skin, Vector3(0.0, -0.22, 0.0))   # pescoço
+	_part(head, _sphere(0.20), skin, Vector3.ZERO, Vector3(1.0, 1.0, 0.92))
+	_part(head, _capsule(0.055, 0.12), skin, Vector3(0.0, -0.22, 0.0))   # pescoço
 	_build_hair(head, String(visual.get("hair", "short")), hair, Color(accent_s) if accent_s != "" else hair, accent_s != "")
 	# Rosto em PNG (olhos/boca) numa placa à frente da cabeça (o modelo olha para -Z).
 	var face_path: String = TEX + "faces/face_" + char_id + ".png"
 	if ResourceLoader.exists(face_path):
 		var face: MeshInstance3D = MeshInstance3D.new()
 		var q: QuadMesh = QuadMesh.new()
-		q.size = Vector2(0.36, 0.2)
+		q.size = Vector2(0.34, 0.18)
 		face.mesh = q
 		var fm: StandardMaterial3D = StandardMaterial3D.new()
 		fm.albedo_texture = load(face_path)
@@ -525,7 +545,7 @@ func _build_model(visual: Dictionary) -> void:
 		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		fm.cull_mode = BaseMaterial3D.CULL_DISABLED
 		face.material_override = fm
-		face.position = Vector3(0.0, -0.01, -0.182)
+		face.position = Vector3(0.0, -0.01, -0.185)
 		face.rotation = Vector3(0.0, PI, 0.0)
 		face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		head.add_child(face)
@@ -540,9 +560,9 @@ func _build_model(visual: Dictionary) -> void:
 	var boot_c: Color = Color(String(visual.get("boots", "#121217")))
 	for leg: Node3D in [_leg_l, _leg_r]:
 		_part(leg, _box(0.27, 0.2, 0.3), shorts, Vector3(0.0, -0.08, 0.0))   # perna do shorts
-		_part(leg, _box(0.24, 0.26, 0.26), skin, Vector3(0.0, -0.26, 0.0))   # coxa
+		_part(leg, _capsule(0.12, 0.28), skin, Vector3(0.0, -0.26, 0.0), Vector3(1.0, 1.0, 1.06))   # coxa
 		var shin: Node3D = _pivot(leg, Vector3(0.0, -0.4, 0.0))
-		_part(shin, _box(0.24, 0.3, 0.26), main, Vector3(0.0, -0.17, 0.0))   # meião
+		_part(shin, _capsule(0.11, 0.30), main, Vector3(0.0, -0.17, 0.0), Vector3(1.0, 1.0, 1.06))   # meião
 		_part(shin, _box(0.255, 0.06, 0.275), main.lightened(0.35), Vector3(0.0, -0.06, 0.0))   # faixa do meião
 		_part(shin, _box(0.24, 0.1, 0.26), skin, Vector3(0.0, -0.02, 0.0)).scale = Vector3(0.9, 0.6, 0.9)
 		_part(shin, _box(0.25, 0.12, 0.38), boot_c, Vector3(0.0, -0.34, -0.05))   # chuteira
@@ -554,10 +574,10 @@ func _build_model(visual: Dictionary) -> void:
 	_arm_l = _pivot(_model, Vector3(-0.42, 1.38, 0.0))
 	_arm_r = _pivot(_model, Vector3(0.42, 1.38, 0.0))
 	for arm: Node3D in [_arm_l, _arm_r]:
-		_part(arm, _box(0.22, 0.34, 0.24), main, Vector3(0.0, -0.15, 0.0))   # manga
+		_part(arm, _capsule(0.11, 0.34), main, Vector3(0.0, -0.15, 0.0), Vector3(1.0, 1.0, 1.06))   # manga
 		var fore: Node3D = _pivot(arm, Vector3(0.0, -0.3, 0.0))
-		_part(fore, _box(0.2, 0.26, 0.22), skin, Vector3(0.0, -0.13, 0.0))   # antebraço
-		_part(fore, _box(0.22, 0.12, 0.24), skin.darkened(0.04), Vector3(0.0, -0.3, 0.0))   # mão
+		_part(fore, _capsule(0.10, 0.26), skin, Vector3(0.0, -0.13, 0.0), Vector3(1.0, 1.0, 1.06))   # antebraço
+		_part(fore, _sphere(0.11), skin.darkened(0.04), Vector3(0.0, -0.3, 0.0), Vector3(1.0, 0.7, 0.95))   # mão
 		if arm == _arm_l:
 			_fore_l = fore
 		else:
@@ -728,7 +748,10 @@ func _finish_dash() -> void:
 	if not dash_shot.is_empty():
 		var ds: Dictionary = dash_shot
 		dash_shot = {}
+		var previous_skill: String = last_skill
+		last_skill = String(ds.get("skill_id", previous_skill))
 		SkillsScript.fire_shot(self, ds, arena)
+		last_skill = previous_skill
 
 
 func _speed_total() -> float:
@@ -966,9 +989,7 @@ func _update_kicking(delta: float, wish: Vector3) -> void:
 			var aim: Vector3 = aim_direction()
 			var err: float = _shot_error_deg()
 			aim = aim.rotated(Vector3.UP, deg_to_rad(randf_range(-err, err)))
-			var curve: float = 0.0
-			if wish.length() > 0.3:
-				curve = absf(clampf(aim.cross(wish.normalized()).y, -1.0, 1.0)) * Config.f("kick.curve_spin") * curve_sign(aim)
+			var curve: float = shot_curve(aim, wish)
 			do_kick(Vector3(aim.x, shot_loft(), aim.z), shot_power(charge), curve, "shot")
 			in_elev = 0.0
 		charging = false
@@ -1004,6 +1025,13 @@ func _do_pass() -> void:
 		err = 1.5 + (1.0 - stat("passe") / 100.0) * 4.0
 	dirp = dirp.rotated(Vector3.UP, deg_to_rad(randf_range(-err, err)))
 	do_kick(Vector3(dirp.x, loft, dirp.z), spd, 0.0, "pass")
+
+
+## Mesmo cálculo usado no chute e na prévia da trajetória.
+func shot_curve(aim: Vector3, wish: Vector3) -> float:
+	if wish.length() <= 0.3:
+		return 0.0
+	return absf(clampf(aim.cross(wish.normalized()).y, -1.0, 1.0)) * Config.f("kick.curve_spin") * curve_sign(aim)
 
 
 ## Regra do chute curvo: a bola sempre curva para o lado do campo em que o jogador está
@@ -1184,7 +1212,7 @@ func start_dribble(pattern: String, dur: float, speed_mult: float, amp_deg: floa
 	if b.length() < 0.1:
 		b = facing
 	dsk = {"pattern": pattern, "t": 0.0, "dur": dur, "speed": speed_mult, "amp": amp_deg, "freq": freq,
-		"brk": brk, "base": b.normalized(), "side": 1.0 if randf() > 0.5 else -1.0, "hit": [], "pushed": false}
+		"brk": brk, "base": b.normalized(), "side": 1.0 if randf() > 0.5 else -1.0, "hit": [], "pushed": false, "cut_fx": false}
 	immune_t = maxf(immune_t, dur * 0.8)
 	add_buff("magnet", 0.9, dur + 0.3)
 	Sfx.play("whoosh", -3.0)
@@ -1211,6 +1239,21 @@ func _step_dribble(delta: float) -> void:
 		"elastic":
 			var w: float = sin(TAU * freq * t)
 			ang = amp * signf(w) * pow(absf(w), 0.35)
+		"elastic_cut":
+			# Finta para um lado, muda de direção e acelera na saída.
+			if k < 0.32:
+				ang = amp * sin((k / 0.32) * PI * 0.5)
+				spd *= 0.72
+			elif k < 0.60:
+				ang = lerpf(amp, -amp * 0.65, smoothstep(0.32, 0.60, k))
+			else:
+				ang = -amp * 0.65 * (1.0 - smoothstep(0.60, 1.0, k))
+				spd *= 1.12
+				if not bool(dsk["cut_fx"]):
+					dsk["cut_fx"] = true
+					if arena != null and arena.get("fx") != null:
+						arena.get("fx").call("ring", arena, global_position, _aura_color(), 2.0, 0.3)
+					Sfx.play("elastic_cut", -6.0 if is_human else -10.0)
 		"roulette":
 			dir = (base.rotated(Vector3.UP, TAU * k * side_s) * 0.8 + base * 0.6).normalized()
 			spd *= 0.85
@@ -1400,6 +1443,8 @@ func _animate(delta: float) -> void:
 	_leg_r.rotation.x = -swing
 	_arm_l.rotation.x = -swing * 0.8
 	_arm_r.rotation.x = swing * 0.8
+	_arm_l.rotation.z = 0.06 + amount * 0.12
+	_arm_r.rotation.z = -0.06 - amount * 0.12
 	if not dsk.is_empty():
 		var sp: float = _step_phase * 2.0
 		_leg_l.rotation.x = sin(sp) * 1.0
@@ -1413,7 +1458,8 @@ func _animate(delta: float) -> void:
 		_arm_l.rotation.x = -2.2
 		_arm_r.rotation.x = -2.2
 	if _kick_anim > 0.0:
-		_leg_r.rotation.x = 1.3 * (_kick_anim / KICK_ANIM_LEN)
+		var kick_phase: float = clampf(1.0 - _kick_anim / KICK_ANIM_LEN, 0.0, 1.0)
+		_leg_r.rotation.x = -0.5 * (1.0 - kick_phase) + 1.4 * sin(PI * kick_phase)
 	elif charging:
 		_leg_r.rotation.x = -0.7 * charge
 	# poeira de corrida: pequenas nuvens de grama atrás do jogador em velocidade alta
@@ -1429,7 +1475,8 @@ func _animate(delta: float) -> void:
 		_shin_l.rotation.x = -amount * (0.25 + 1.0 * maxf(0.0, cos(_anim_time)))
 		_shin_r.rotation.x = -amount * (0.25 + 1.0 * maxf(0.0, -cos(_anim_time)))
 		if _kick_anim > 0.0:
-			_shin_r.rotation.x = -0.15
+			var kick_phase: float = clampf(1.0 - _kick_anim / KICK_ANIM_LEN, 0.0, 1.0)
+			_shin_r.rotation.x = -0.6 * (1.0 - kick_phase) + 0.1 * sin(PI * kick_phase)
 		elif charging:
 			_shin_r.rotation.x = -1.1 * charge
 		if slide_t > 0.0 or fall_t > 0.0:
@@ -1444,7 +1491,7 @@ func _animate(delta: float) -> void:
 		_torso_mi.rotation.x = lerpf(_torso_mi.rotation.x, lean, clampf(10.0 * delta, 0.0, 1.0))
 		_torso_mi.rotation.y = lerpf(_torso_mi.rotation.y, swing * 0.2, clampf(10.0 * delta, 0.0, 1.0))
 		var breathe: float = 1.0 + 0.012 * sin(_idle_t * 2.6)
-		_torso_mi.scale = Vector3(breathe, 1.0, breathe)
+		_torso_mi.scale = Vector3(_torso_base_scale.x * breathe, _torso_base_scale.y, _torso_base_scale.z * breathe)
 		_head_n.position.y = 1.62 + 0.02 * absf(sin(_anim_time)) * amount
 		_head_n.rotation.x = lerpf(_head_n.rotation.x, -lean * 0.8, clampf(8.0 * delta, 0.0, 1.0))
 		# a cabeça acompanha a bola (olhar vivo): vira até ~45° quando ela está por perto
@@ -1470,6 +1517,9 @@ func _animate(delta: float) -> void:
 	_pose_t = maxf(_pose_t - delta, 0.0)
 	if _model != null and _pose_t <= 0.0:
 		_model.rotation.x = lerpf(_model.rotation.x, tilt, clampf(18.0 * delta, 0.0, 1.0))
+		var bounce: float = absf(sin(_anim_time)) * amount * 0.035 if tilt < 0.1 else 0.0
+		var model_y: float = -Config.f("player.body_height") / 2.0 + bounce
+		_model.position.y = lerpf(_model.position.y, model_y, clampf(12.0 * delta, 0.0, 1.0))
 
 
 func kick_anim_now() -> void:

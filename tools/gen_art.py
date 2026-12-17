@@ -2,7 +2,7 @@
 """Gera todas as texturas PNG do jogo (arte 100% original/procedural).
 
 Saída em game/assets/textures/. Requer Pillow e numpy.
-Uso: python3 tools/gen_art.py
+Uso: python3 tools/gen_art.py [--characters-only]
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, PngImagePlugin
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import roster  # noqa: E402
@@ -41,7 +41,12 @@ def mix(c1, c2, t):
 def save(img: Image.Image, rel: str) -> None:
     p = OUT / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    img.save(p, optimize=True)
+    if rel.startswith(("portraits/", "faces/")):
+        info = PngImagePlugin.PngInfo()
+        info.add_text("Software", "CodeRabbit procedural character artwork")
+        img.save(p, optimize=True, pnginfo=info)
+    else:
+        img.save(p, optimize=True)
 
 
 def font(path: Path, size: int, index: int = 0):
@@ -112,31 +117,36 @@ def gen_kits() -> None:
 
 # --------------------------------------------------------------------- rostos
 def draw_face(d: ImageDraw.ImageDraw, w: int, h: int, c: dict) -> None:
-    eyes, eyes2 = hexc(c["eyes"]), hexc(c.get("eyes2") or c["eyes"])
+    """Rosto transparente para o modelo 3D, com olhar e cor da ficha."""
+    ink = (12, 17, 28, 255)
     hair = hexc(c["hc"])
-    ew, eh = w * 0.20, h * 0.46
-    for side, col in ((-1, eyes), (1, eyes2)):
-        cx, cy = w / 2 + side * w * 0.22, h * 0.55
-        d.ellipse([cx - ew / 2, cy - eh / 2, cx + ew / 2, cy + eh / 2], fill=(250, 250, 250, 255), outline=(20, 20, 30, 255), width=max(2, w // 64))
-        ir = ew * 0.40
-        d.ellipse([cx - ir, cy - eh * 0.38, cx + ir, cy + eh * 0.38], fill=col)
-        d.ellipse([cx - ir * 0.45, cy - eh * 0.2, cx + ir * 0.45, cy + eh * 0.2], fill=(15, 15, 25, 255))
-        d.ellipse([cx - ir * 0.15 - ir * 0.5, cy - eh * 0.28, cx - ir * 0.15, cy - eh * 0.08], fill=(255, 255, 255, 230))
-        by = cy - eh * 0.72
-        d.line([(cx - ew * 0.62, by + side * 2), (cx + ew * 0.62, by - side * 2 + 2)], fill=hair, width=max(3, w // 34))
-    d.arc([w * 0.42, h * 0.78, w * 0.58, h * 1.0], 10, 170, fill=(120, 50, 50, 255), width=max(2, w // 64))
+    eye_w, eye_h = w * 0.22, h * 0.28
+    for side, col in ((-1, hexc(c["eyes"])), (1, hexc(c.get("eyes2") or c["eyes"]))):
+        cx, cy = w * 0.5 + side * w * 0.22, h * 0.56
+        d.polygon([(cx - eye_w * 0.5, cy - eye_h * 0.40 + side * 2),
+                   (cx + eye_w * 0.5, cy - eye_h * 0.40 - side * 2),
+                   (cx + eye_w * 0.38, cy + eye_h * 0.43),
+                   (cx - eye_w * 0.38, cy + eye_h * 0.43)], fill=(247, 250, 252, 255))
+        d.ellipse((cx - eye_w * 0.16, cy - eye_h * 0.42, cx + eye_w * 0.16, cy + eye_h * 0.42), fill=col)
+        d.ellipse((cx - eye_w * 0.065, cy - eye_h * 0.28, cx + eye_w * 0.065, cy + eye_h * 0.30), fill=ink)
+        d.ellipse((cx - eye_w * 0.11, cy - eye_h * 0.32, cx - eye_w * 0.02, cy - eye_h * 0.16), fill=(255, 255, 255, 255))
+        d.line([(cx - eye_w * 0.53, cy - eye_h * 0.42 + side * 2),
+                (cx + eye_w * 0.53, cy - eye_h * 0.42 - side * 2)], fill=ink, width=max(2, w // 70))
+        d.line([(cx - eye_w * 0.50, cy - eye_h * 0.9 + side * 4),
+                (cx + eye_w * 0.45, cy - eye_h * 0.9 - side * 4)], fill=hair, width=max(2, w // 70))
+    d.line([(w * 0.47, h * 0.87), (w * 0.53, h * 0.87)], fill=(106, 52, 59, 255), width=max(2, w // 80))
     if c.get("glasses"):
         for side in (-1, 1):
-            cx = w / 2 + side * w * 0.22
-            d.ellipse([cx - ew * 0.8, h * 0.55 - eh * 0.62, cx + ew * 0.8, h * 0.55 + eh * 0.62], outline=(30, 30, 40, 255), width=max(2, w // 50))
-        d.line([(w / 2 - w * 0.22 + ew * 0.8, h * 0.55), (w / 2 + w * 0.22 - ew * 0.8, h * 0.55)], fill=(30, 30, 40, 255), width=max(2, w // 50))
-
+            cx = w * 0.5 + side * w * 0.22
+            d.rounded_rectangle((cx - eye_w * 0.62, h * 0.39, cx + eye_w * 0.62, h * 0.74),
+                                radius=w * 0.015, outline=ink, width=max(2, w // 65))
+        d.line([(w * 0.43, h * 0.52), (w * 0.57, h * 0.52)], fill=ink, width=max(2, w // 80))
 
 def gen_faces(chars: list[dict]) -> None:
     for c in chars:
-        img = Image.new("RGBA", (256, 128), (0, 0, 0, 0))
-        draw_face(ImageDraw.Draw(img), 256, 128, c)
-        save(img, f"faces/face_{c['id']}.png")
+        img = Image.new("RGBA", (512, 256), (0, 0, 0, 0))
+        draw_face(ImageDraw.Draw(img), 512, 256, c)
+        save(img.resize((256, 128), Image.Resampling.LANCZOS), f"faces/face_{c['id']}.png")
 
 
 # -------------------------------------------------------------------- retratos
@@ -184,42 +194,112 @@ def gradient(w: int, h: int, top, bottom) -> Image.Image:
 
 
 def gen_portraits(chars: list[dict]) -> None:
-    W, H = 256, 320
+    """Retratos vetoriais originais: contraste forte e silhuetas individuais."""
+    W, H, S = 256, 320, 2
+    font_path = FONT_DIR / "Inter-ExtraBold.otf"
+    if not font_path.exists():
+        font_path = INTER
     for c in chars:
-        rc = hexc(RARITY_COLORS[c["rarity"]])
-        dark = tuple(int(v * 0.28) for v in rc[:3]) + (255,)
-        light = mix(dark, rc, 0.55)
-        img = gradient(W, H, light, dark)
-        d = ImageDraw.Draw(img, "RGBA")
-        for i in range(-H, W, 34):
-            d.polygon([(i, H), (i + 14, H), (i + 14 + H, 0), (i + H, 0)], fill=(255, 255, 255, 16))
-        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        ImageDraw.Draw(glow).ellipse([30, 60, 226, 256], fill=hexc(c["aura"], 120))
-        img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(26)))
-        d = ImageDraw.Draw(img, "RGBA")
-        kit = c["kit"]
-        main, sec = hexc(kit["main"]), hexc(kit["sec"])
-        skin = hexc(c["skin"])
-        cx, cy, r = W / 2, 150, 58
-        if c["hair"] == "long":
-            draw_hair(d, "long", hexc(c["hc"]), "", cx, cy, r)
-        d.polygon([(30, H), (50, 235), (cx - 40, 218), (cx + 40, 218), (W - 50, 235), (W - 30, H)], fill=main)
-        d.polygon([(cx - 40, 218), (cx, 252), (cx + 40, 218), (cx + 22, 214), (cx, 238), (cx - 22, 214)], fill=sec)
-        d.rectangle([cx - 20, 190, cx + 20, 224], fill=skin)
-        d.ellipse([cx - r, cy - r * 1.05, cx + r, cy + r * 1.05], fill=skin)
-        d.ellipse([cx - r - 9, cy - 6, cx - r + 9, cy + 20], fill=skin)
-        d.ellipse([cx + r - 9, cy - 6, cx + r + 9, cy + 20], fill=skin)
-        style = "short" if c["hair"] == "long" else c["hair"]
-        draw_hair(d, style, hexc(c["hc"]), c.get("hc2", ""), cx, cy, r)
-        face = Image.new("RGBA", (256, 128), (0, 0, 0, 0))
-        draw_face(ImageDraw.Draw(face), 256, 128, c)
-        face = face.resize((int(r * 1.7), int(r * 0.85)), Image.LANCZOS)
-        img.alpha_composite(face, (int(cx - face.width / 2), int(cy - r * 0.18)))
-        d = ImageDraw.Draw(img, "RGBA")
-        f = font(INTER, 22)
-        d.text((W - 16, H - 14), str(c["num"]), font=f, fill=(255, 255, 255, 220), anchor="rb", stroke_width=3, stroke_fill=(0, 0, 0, 200))
-        save(img, f"portraits/{c['id']}.png")
+        aura = hexc(c["aura"])
+        rarity = hexc(RARITY_COLORS[c["rarity"]])
+        img = gradient(W * S, H * S, (9, 18, 36, 255), (3, 8, 19, 255))
+        glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        gd.ellipse((12 * S, 25 * S, 244 * S, 260 * S), fill=(*aura[:3], 105))
+        img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(36 * S)))
+        overlay = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        od = ImageDraw.Draw(overlay)
+        for i in range(-220, 300, 32):
+            od.polygon([(i * S, 320 * S), ((i + 5) * S, 320 * S), ((i + 165) * S, 0), ((i + 160) * S, 0)], fill=(*aura[:3], 17))
+        od.ellipse((27 * S, 34 * S, 229 * S, 236 * S), outline=(*rarity[:3], 90), width=2 * S)
+        od.ellipse((20 * S, 27 * S, 236 * S, 243 * S), outline=(*aura[:3], 48), width=S)
+        img.alpha_composite(overlay)
+        d = ImageDraw.Draw(img)
 
+        def poly(points, fill):
+            d.polygon([(int(x * S), int(y * S)) for x, y in points], fill=fill)
+
+        def line(points, fill, width=1):
+            d.line([(int(x * S), int(y * S)) for x, y in points], fill=fill, width=width * S, joint="curve")
+
+        def oval(box, fill, outline=None, width=1):
+            d.ellipse(tuple(int(x * S) for x in box), fill=fill, outline=outline, width=width * S)
+
+        skin, hair = hexc(c["skin"]), hexc(c["hc"])
+        skin_shadow = mix(skin, (73, 46, 67, 255), 0.25)
+        skin_light = mix(skin, (255, 244, 232, 255), 0.16)
+        hair_light = mix(hair, (142, 166, 191, 255), 0.28)
+        main, sec = hexc(c["kit"]["main"]), hexc(c["kit"]["sec"])
+        jersey_shadow = mix(main, (4, 12, 25, 255), 0.50)
+        jersey_light = mix(main, (190, 223, 255, 255), 0.23)
+        ink = (8, 14, 25, 255)
+        style = c["hair"]
+
+        # Silhueta e uniforme; luz lateral reforça a leitura das formas.
+        poly([(8, 320), (23, 260), (52, 236), (92, 223), (164, 223), (204, 236), (233, 260), (248, 320)], jersey_shadow)
+        poly([(25, 320), (34, 260), (65, 242), (101, 232), (155, 232), (191, 242), (222, 260), (231, 320)], main)
+        poly([(25, 320), (34, 260), (65, 242), (91, 237), (78, 320)], jersey_light)
+        poly([(176, 238), (191, 242), (222, 260), (231, 320), (193, 320)], jersey_shadow)
+        line([(35, 260), (63, 245), (83, 241)], sec, 3)
+        line([(221, 260), (193, 245), (173, 241)], sec, 3)
+        poly([(105, 187), (151, 187), (151, 228), (164, 236), (128, 258), (92, 236), (105, 228)], skin_shadow)
+        poly([(110, 190), (147, 190), (147, 225), (128, 239), (110, 225)], skin)
+        poly([(88, 228), (103, 223), (128, 243), (153, 223), (168, 228), (128, 261)], sec)
+        poly([(97, 228), (106, 226), (128, 243), (150, 226), (159, 228), (128, 252)], jersey_shadow)
+
+        # Cabelo comprido fica atrás da face e não esconde as feições.
+        if style in ("long", "bob", "ponytail"):
+            bottom = 244 if style == "long" else 208
+            poly([(76, 86), (87, 58), (169, 58), (181, 86), (188, bottom), (164, bottom - 8), (153, 142), (99, 142), (90, bottom - 8), (68, bottom)], hair)
+            if style == "ponytail":
+                poly([(167, 82), (194, 106), (207, 179), (192, 218), (179, 159)], hair_light)
+        # Orelhas e rosto com mandíbula angular.
+        oval((75, 123, 94, 158), skin_shadow)
+        oval((162, 123, 181, 158), skin_shadow)
+        poly([(84, 99), (89, 75), (106, 65), (150, 65), (167, 75), (172, 99), (169, 159), (158, 188), (128, 211), (98, 188), (87, 159)], skin)
+        poly([(128, 68), (150, 65), (167, 75), (172, 99), (169, 159), (158, 188), (128, 211), (139, 179), (143, 112)], skin_shadow)
+        poly([(90, 101), (96, 79), (111, 72), (105, 156), (99, 180), (91, 153)], skin_light)
+        line([(94, 159), (101, 184), (128, 204), (155, 184)], skin_shadow, 2)
+        # Olhar estreito e assimétrico, com cor própria de cada personagem.
+        for side, eye_color in ((-1, hexc(c["eyes"])), (1, hexc(c.get("eyes2") or c["eyes"]))):
+            cx = 128 + side * 21
+            poly([(cx - 14, 137 + side * 2), (cx + 12, 137 - side * 2), (cx + 10, 151), (cx - 9, 153)], (246, 249, 251, 255))
+            oval((cx - 5, 136, cx + 5, 153), eye_color)
+            oval((cx - 2, 139, cx + 2, 151), ink)
+            oval((cx - 3, 138, cx, 141), (255, 255, 255, 255))
+            line([(cx - 15, 136 + side * 2), (cx + 12, 136 - side * 2)], ink, 3)
+            line([(cx - 14, 126 + side * 3), (cx + 12, 125 - side * 3)], hair, 3)
+        line([(128, 145), (125, 165), (131, 167)], skin_shadow, 2)
+        line([(119, 181), (136, 181)], (93, 48, 58, 255), 2)
+        if c.get("glasses"):
+            for cx in (107, 149):
+                d.rounded_rectangle(((cx - 16) * S, 130 * S, (cx + 16) * S, 158 * S), radius=4 * S, outline=ink, width=3 * S)
+            line([(123, 139), (133, 139)], ink, 2)
+
+        # Franja com recortes; cada família conserva sua silhueta e cor da ficha.
+        if style != "bald":
+            top = 43 if style in ("wild", "spiky", "pompadour") else 56
+            poly([(78, 111), (79, 82), (92, 60), (112, top), (151, top + 3), (170, 60), (178, 84), (177, 113), (161, 102), (151, 117), (137, 100), (119, 123), (106, 104), (91, 120)], hair)
+            if style in ("wild", "spiky"):
+                poly([(80, 92), (66, 68), (91, 73), (87, 45), (110, 60), (118, 28), (131, 56), (151, 30), (157, 59), (181, 46), (171, 78), (189, 75), (175, 105)], hair)
+                poly([(84, 101), (102, 77), (112, 102), (128, 82), (137, 106), (153, 81), (171, 104), (160, 111), (151, 99), (137, 117), (121, 100), (106, 121), (96, 105)], hair)
+            elif style == "pompadour":
+                poly([(85, 84), (89, 47), (111, 30), (160, 37), (177, 68), (165, 92), (139, 77), (111, 91)], hair)
+            line([(92, 82), (105, 67), (119, 61)], hair_light, 2)
+            line([(141, 60), (158, 68), (168, 81)], hair_light, 2)
+            if c.get("hc2"):
+                accent = hexc(c["hc2"])
+                line([(100, 86), (108, 74), (116, 70)], accent, 4)
+                line([(147, 71), (158, 79), (164, 89)], accent, 3)
+        else:
+            line([(103, 77), (116, 71), (131, 69)], skin_light, 3)
+
+        # Moldura tipográfica de escala legível na grade.
+        d.rectangle((24 * S, 13 * S, 56 * S, 16 * S), fill=rarity)
+        number_font = font(font_path, 21 * S)
+        d.text((224 * S, 15 * S), "%02d" % int(c["num"]), font=number_font, fill=(235, 247, 255, 220), anchor="ra")
+        d.rectangle((24 * S, 303 * S, 64 * S, 307 * S), fill=rarity)
+        save(img.resize((W, H), Image.Resampling.LANCZOS), f"portraits/{c['id']}.png")
 
 # ---------------------------------------------------------------- molduras
 def gen_frames() -> None:
@@ -575,15 +655,24 @@ def gen_app_icons() -> None:
 
 
 def main() -> int:
-    for p in (OUT,):
-        if p.exists():
-            shutil.rmtree(p)
+    args = sys.argv[1:]
+    if args not in ([], ["--characters-only"]):
+        print("Uso: python3 tools/gen_art.py [--characters-only]", file=sys.stderr)
+        return 2
+    characters_only = args == ["--characters-only"]
+    if not characters_only and OUT.exists():
+        shutil.rmtree(OUT)
     chars, _, _ = roster.build_all()
     flat = []
     for c in chars:
         v = c["visual"]
         flat.append(dict(id=c["id"], rarity=c["rarity"], hair=v["hair"], hc=v["hair_color"], hc2=v["hair_accent"], eyes=v["eye_color"],
                          eyes2=v["eye_color2"], skin=v["skin"], aura=v["aura"], glasses=v["glasses"], kit=v["kit"], num=c["number"]))
+    if characters_only:
+        gen_faces(flat)
+        gen_portraits(flat)
+        print(f"OK: {len(flat)} rostos e retratos")
+        return 0
     gen_field(); gen_kits(); gen_faces(flat); gen_portraits(flat); gen_frames(); gen_icons(); gen_ui(); gen_vfx(); gen_omni(); gen_ono(); gen_app_icons()
     FONT_DIR.mkdir(parents=True, exist_ok=True)
     if INTER.exists():

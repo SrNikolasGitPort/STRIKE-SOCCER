@@ -142,6 +142,30 @@ jobs:
             exit 1
           fi
 
+      - name: Teste da curva do chute e da prévia
+        run: godot --headless --fixed-fps 60 --path game -s res://tests/trajectory_test.gd
+
+      - name: Teste de habilidades e navegação
+        run: |
+          set -o pipefail
+          timeout 120 godot --headless --fixed-fps 60 --path game -s res://tests/skills_ui_test.gd 2>&1 | tee skills-ui.log
+          grep -q "Skills e menu: 0 falha" skills-ui.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Compile Error" skills-ui.log
+
+      - name: Teste dos passes e dribles de habilidade
+        run: |
+          set -o pipefail
+          timeout 120 godot --headless --fixed-fps 60 --path game -s res://tests/skill_rework_test.gd 2>&1 | tee skill-rework.log
+          grep -q "Rework de skills: 0 falha" skill-rework.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Compile Error" skill-rework.log
+
+      - name: Teste de modelos, efeitos e áudio
+        run: |
+          set -o pipefail
+          timeout 120 godot --headless --fixed-fps 60 --path game -s res://tests/presentation_test.gd 2>&1 | tee presentation.log
+          grep -q "Apresentação: 0 falha" presentation.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Compile Error" presentation.log
+
       - name: Teste do multiplayer por relay (servidor Python real + Godot)
         run: |
           export PORT=8099 DATA_DIR=/tmp/strike_relay STRIKE_QUIET=1

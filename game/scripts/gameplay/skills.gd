@@ -150,6 +150,22 @@ static func fire_shot(p: Node, params: Dictionary, arena: Node) -> bool:
 	if not p.call("ball_in_range", Config.f("skills.shot_range") - Config.f("kick.range")):
 		return false
 	var ball: RigidBody3D = p.get("ball")
+	# Chute de primeira recompensa receber um passe em movimento, antes de reposicionar a bola.
+	var first_touch: bool = false
+	if params.has("first_touch_speed"):
+		var incoming: Vector3 = ball.linear_velocity
+		incoming.y = 0.0
+		var to_player: Vector3 = (p as Node3D).global_position - ball.global_position
+		to_player.y = 0.0
+		first_touch = to_player.length_squared() > 0.01 and incoming.dot(to_player.normalized()) >= float(params["first_touch_speed"])
+	var rear_touch: bool = false
+	if params.has("rear_bonus"):
+		var to_ball: Vector3 = ball.global_position - (p as Node3D).global_position
+		to_ball.y = 0.0
+		var facing: Vector3 = p.get("facing")
+		facing.y = 0.0
+		if to_ball.length_squared() > 0.01 and facing.length_squared() > 0.01:
+			rear_touch = facing.normalized().dot(to_ball.normalized()) <= float(params.get("rear_dot", -0.35))
 	if (ball.global_position - (p as Node3D).global_position).length() > Config.f("kick.range") * 0.9:
 		p.call("snap_ball")
 	var pos: Vector3 = (p as Node3D).global_position
@@ -165,6 +181,17 @@ static func fire_shot(p: Node, params: Dictionary, arena: Node) -> bool:
 		aim = aim.slerp(to_goal, blend * 0.6).normalized()
 	var power: float = lerpf(Config.f("kick.min_power"), Config.f("kick.max_power"), float(params.get("power", 0.8)))
 	power *= float(p.call("power_total"))
+	var feedback: String = ""
+	if first_touch:
+		power *= maxf(float(params.get("first_touch_bonus", 1.0)), 1.0)
+		feedback = Game.t("CHUTE DE PRIMEIRA!", "FIRST-TIME SHOT!")
+	if rear_touch:
+		power *= maxf(float(params.get("rear_bonus", 1.0)), 1.0)
+		feedback = Game.t("CALCANHAR REVERSO!", "REVERSE BACKHEEL!")
+	if feedback != "" and arena != null and bool(p.get("is_human")):
+		var hud: Node = arena.get("hud")
+		if hud != null:
+			hud.call("toast", feedback, Color(0.5, 0.9, 1.0))
 	var loft: float = float(params.get("loft", Config.f("kick.shot_loft")))
 	if bool(params.get("air", false)):
 		loft = maxf(loft, 0.45)
@@ -180,7 +207,7 @@ static func fire_shot(p: Node, params: Dictionary, arena: Node) -> bool:
 		aim = aim.rotated(Vector3.UP, -signf(curve) * theta)
 	p.call("do_kick", Vector3(aim.x, loft, aim.z), power, curve, "skill")
 	p.call("kick_anim_now")
-	Sfx.play("kick_strong", -2.0)
+	Sfx.play("kick_strong", -2.0 if bool(p.get("is_human")) else -6.0)
 	if arena != null:
 		var fx: Node = _fx(arena)
 		if fx != null:
@@ -194,42 +221,46 @@ static func _multishot(p: Node, params: Dictionary, arena: Node) -> bool:
 	if not fire_shot(p, params, arena):
 		return false
 	var shots: int = int(params.get("shots", 3))
+	var skill_id: String = String(p.get("last_skill"))
 	for i: int in range(1, shots):
-		p.get_tree().create_timer(0.16 * float(i)).timeout.connect(_follow_shot.bind(p, params, arena, elev))
+		p.get_tree().create_timer(0.16 * float(i)).timeout.connect(_follow_shot.bind(p, params, arena, elev, skill_id))
 	return true
 
 
-static func _follow_shot(p: Node, params: Dictionary, arena: Node, elev: float = 0.0) -> void:
-	if is_instance_valid(p) and p.call("ball_in_range", 2.0):
+static func _follow_shot(p: Node, params: Dictionary, arena: Node, elev: float, skill_id: String) -> void:
+	if is_instance_valid(p) and (arena == null or is_instance_valid(arena)) and p.call("ball_in_range", 2.0):
 		p.call("clear_kick_cd")
 		p.set("in_elev", maxf(float(p.get("in_elev")), elev))
+		var previous_skill: String = String(p.get("last_skill"))
+		p.set("last_skill", skill_id)
 		fire_shot(p, params, arena)
+		p.set("last_skill", previous_skill)
 
 
 static func _dashshot(p: Node, params: Dictionary) -> bool:
 	var goal: Vector3 = p.get("attack_goal")
 	var dir: Vector3 = goal - (p as Node3D).global_position
 	p.call("start_dash", dir, float(params.get("speed", 1.6)), float(params.get("run", 0.5)))
-	p.set("dash_shot", {"power": params.get("power", 1.2), "loft": params.get("loft", 0.12), "aim": 1.0, "goal_aim": true})
+	p.set("dash_shot", {"power": params.get("power", 1.2), "loft": params.get("loft", 0.12), "aim": 1.0, "goal_aim": true, "skill_id": String(p.get("last_skill"))})
 	return true
 
 
 static func _pass(p: Node, params: Dictionary, arena: Node) -> bool:
 	if not p.call("ball_in_range", 0.8):
 		return false
-	var target: Variant = arena.call("best_pass_target", p) if arena != null and arena.has_method("best_pass_target") else null
+	# Escolhe uma vez: o alvo pode ser sorteado, e o bônus deve ir ao mesmo parceiro.
+	var mate: Node = arena.call("best_pass_mate", p) if arena != null and arena.has_method("best_pass_mate") else null
 	var dir: Vector3 = p.call("aim_direction")
-	var mate: Node = null
-	if target is Vector3:
-		dir = ((target as Vector3) - (p as Node3D).global_position)
+	if mate != null:
+		var target: Vector3 = (mate as Node3D).global_position + Vector3(mate.get("velocity")) * 0.45
+		dir = target - (p as Node3D).global_position
 		dir.y = 0.0
 		dir = dir.normalized()
-		mate = arena.call("best_pass_mate", p)
 	var speed: float = Config.f("kick.pass_speed") * float(params.get("speed", 1.1)) * (0.9 + float(p.call("stat", "passe")) / 500.0)
 	var curve: float = absf(float(params.get("curve", 0.0))) * Config.f("kick.curve_spin") * 0.5 * float(p.call("curve_sign", dir))
 	p.call("do_kick", Vector3(dir.x, float(params.get("loft", 0.04)), dir.z), speed, curve, "skill")
 	p.call("kick_anim_now")
-	Sfx.play("pass", -1.0)
+	Sfx.play("pass", -1.0 if bool(p.get("is_human")) else -5.0)
 	if mate != null and params.has("target_buff"):
 		mate.call("add_buff", "shot", float(params["target_buff"]), 4.0)
 		mate.call("add_buff", "speed", 1.12, 4.0)

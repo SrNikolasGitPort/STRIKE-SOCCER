@@ -2,6 +2,29 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:8816ce8b84c2675e3a6076d21060e69a349930203c18ba9e3043c93f84e06b51 -->
+
+## Melhorias em andamento
+
+- A prévia do chute curvo usa o mesmo sentido de curva aplicado à bola.
+- Redes com fios visíveis e placas do estádio agrupadas em uma malha para reduzir chamadas de desenho.
+- A publicação de uma release preserva as demais releases e tags.
+- Menu principal e escolha de modo renovados, com destaque para o personagem selecionado.
+- Chute Direto do Isagi ganha potência ao finalizar uma bola que chega ao jogador; a seleção explica a condição.
+- Habilidades mostram avisos de recarga e Despertar, e seus tipos aparecem na seleção.
+- Retratos e rostos procedurais renovados para os 31 personagens, com geração reproduzível.
+- Drible Elástico do Bachira tem finta, corte e aceleração; Calcanhar Reverso do Isagi é mais forte com a bola atrás.
+- Passes especiais aplicam o bônus ao parceiro escolhido; chutes atrasados preservam a habilidade de origem.
+- Modelos usam formas arredondadas e preservam as cores das mangas; corrida e chute receberam ajustes de animação.
+- Chutes fortes têm traço direcional e o Drible Elástico recebeu som próprio; removido impacto sonoro duplicado de habilidades.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 ## Multiplayer online (relay)
 - Menu simples: **Jogar** (criar sala pública/privada com nome padrão, entrar por código, lista de salas), **Amigos**, **Ranking** e **Conta**.
 - Multiplayer pela internet sem abrir porta (sem LAN): código de sala automático de 6 letras, com botão Copiar.

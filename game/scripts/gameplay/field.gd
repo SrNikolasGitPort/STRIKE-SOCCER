@@ -10,7 +10,7 @@ const GRASS_B: Color = Color(0.10, 0.37, 0.13)
 const LINE_COLOR: Color = Color(0.96, 0.96, 0.96)
 const POST_COLOR: Color = Color(0.97, 0.97, 0.97)
 const OUTSIDE_COLOR: Color = Color(0.07, 0.09, 0.16)
-const NET_COLOR: Color = Color(0.9, 0.95, 1.0, 0.22)
+const NET_COLOR: Color = Color(0.8, 0.88, 0.95)
 
 var length: float
 var width: float
@@ -69,6 +69,28 @@ func _box(parent: Node, pos: Vector3, size: Vector3, mat: Material) -> MeshInsta
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
+
+
+## Agrupa caixas estáticas de mesmo material em uma única chamada de desenho.
+func _batch_boxes(transforms: Array[Transform3D], mat: Material, colors: Array[Color] = []) -> void:
+	var batch: MultiMesh = MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_colors = not colors.is_empty()
+	batch.mesh = BoxMesh.new()
+	batch.instance_count = transforms.size()
+	for i: int in range(transforms.size()):
+		batch.set_instance_transform(i, transforms[i])
+		if batch.use_colors:
+			batch.set_instance_color(i, colors[i])
+	var instance: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	instance.multimesh = batch
+	instance.material_override = mat
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
+
+
+func _box_transform(pos: Vector3, size: Vector3) -> Transform3D:
+	return Transform3D(Basis.IDENTITY.scaled(size), pos)
 
 
 func _collider(pos: Vector3, size: Vector3) -> void:
@@ -172,7 +194,7 @@ func _build_goals() -> void:
 	var half_l: float = length / 2.0
 	var half_gw: float = goal_w / 2.0
 	var post_mat: StandardMaterial3D = _mat(POST_COLOR, 0.4)
-	var net_mat: StandardMaterial3D = _mat(NET_COLOR)
+	var net_bars: Array[Transform3D] = []
 	for side: float in [-1.0, 1.0]:
 		var front_x: float = side * half_l
 		var back_x: float = side * (half_l + goal_d)
@@ -186,11 +208,26 @@ func _build_goals() -> void:
 		_box(self, Vector3(back_x, goal_h, 0.0), Vector3(post_t, post_t, goal_w + post_t), post_mat)
 		for z: float in [-half_gw, half_gw]:
 			_box(self, Vector3((front_x + back_x) / 2.0, goal_h, z), Vector3(goal_d, post_t, post_t), post_mat)
-		# Rede translúcida (visual): fundo, laterais e teto.
-		_box(self, Vector3(back_x, goal_h / 2.0, 0.0), Vector3(0.03, goal_h, goal_w), net_mat)
-		for z: float in [-half_gw, half_gw]:
-			_box(self, Vector3((front_x + back_x) / 2.0, goal_h / 2.0, z), Vector3(goal_d, goal_h, 0.03), net_mat)
-		_box(self, Vector3((front_x + back_x) / 2.0, goal_h, 0.0), Vector3(goal_d, 0.03, goal_w), net_mat)
+		# Fios deixam a bola visível na rede sem planos translúcidos sobrepostos.
+		var thread: float = 0.025
+		var columns: int = maxi(int(ceil(goal_w / 0.5)), 1)
+		var rows: int = maxi(int(ceil(goal_h / 0.5)), 1)
+		var depth_columns: int = maxi(int(ceil(goal_d / 0.5)), 1)
+		for i: int in range(columns + 1):
+			var z: float = lerpf(-half_gw, half_gw, float(i) / float(columns))
+			net_bars.append(_box_transform(Vector3(back_x, goal_h / 2.0, z), Vector3(thread, goal_h, thread)))
+			net_bars.append(_box_transform(Vector3((front_x + back_x) / 2.0, goal_h, z), Vector3(goal_d, thread, thread)))
+		for i: int in range(rows + 1):
+			var y: float = goal_h * float(i) / float(rows)
+			net_bars.append(_box_transform(Vector3(back_x, y, 0.0), Vector3(thread, thread, goal_w)))
+			for z: float in [-half_gw, half_gw]:
+				net_bars.append(_box_transform(Vector3((front_x + back_x) / 2.0, y, z), Vector3(goal_d, thread, thread)))
+		for i: int in range(depth_columns + 1):
+			var x: float = lerpf(front_x, back_x, float(i) / float(depth_columns))
+			net_bars.append(_box_transform(Vector3(x, goal_h, 0.0), Vector3(thread, thread, goal_w)))
+			for z: float in [-half_gw, half_gw]:
+				net_bars.append(_box_transform(Vector3(x, goal_h / 2.0, z), Vector3(thread, goal_h, thread)))
+	_batch_boxes(net_bars, _mat(NET_COLOR, 0.8))
 
 
 # ---------------------------------------------------------------- paredes
@@ -299,12 +336,15 @@ func _build_scenery() -> void:
 	# Placas de publicidade luminosas.
 	var palette: Array[Color] = [Color(0.2, 0.55, 1.0), Color(1.0, 0.25, 0.3), Color(1.0, 0.85, 0.2), Color(0.95, 0.95, 1.0)]
 	var seg: float = 4.0
+	var board_transforms: Array[Transform3D] = []
+	var board_colors: Array[Color] = []
 	var n_x: int = int(ceil((out_x * 2.0) / seg))
 	for i: int in range(n_x):
 		var x: float = -out_x + seg * (float(i) + 0.5)
 		var col: Color = palette[i % palette.size()]
 		for sz: float in [-1.0, 1.0]:
-			_box(self, Vector3(x, 0.5, sz * (out_z + 0.35)), Vector3(seg - 0.15, 1.0, 0.18), _mat(col, 0.5, 1.4))
+			board_transforms.append(_box_transform(Vector3(x, 0.5, sz * (out_z + 0.35)), Vector3(seg - 0.15, 1.0, 0.18)))
+			board_colors.append(col)
 	var n_z: int = int(ceil((out_z * 2.0) / seg))
 	for i: int in range(n_z):
 		var z: float = -out_z + seg * (float(i) + 0.5)
@@ -312,7 +352,11 @@ func _build_scenery() -> void:
 		for sx: float in [-1.0, 1.0]:
 			if absf(z) < goal_w / 2.0 + 1.0:
 				continue
-			_box(self, Vector3(sx * (out_x + 0.35), 0.5, z), Vector3(0.18, 1.0, seg - 0.15), _mat(col2, 0.5, 1.4))
+			board_transforms.append(_box_transform(Vector3(sx * (out_x + 0.35), 0.5, z), Vector3(0.18, 1.0, seg - 0.15)))
+			board_colors.append(col2)
+	var board_mat: StandardMaterial3D = _mat(Color.WHITE, 0.5, 0.4)
+	board_mat.vertex_color_use_as_albedo = true
+	_batch_boxes(board_transforms, board_mat, board_colors)
 	# Arquibancadas com torcida (3 degraus) nas quatro bordas.
 	var stand_mat: StandardMaterial3D = _mat(Color(0.12, 0.14, 0.24), 0.9)
 	var crowd_cols: Array[Color] = [Color(0.9, 0.25, 0.25), Color(0.25, 0.5, 0.95), Color(0.95, 0.85, 0.3), Color(0.9, 0.9, 0.95), Color(0.3, 0.8, 0.45)]

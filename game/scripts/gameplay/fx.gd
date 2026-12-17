@@ -206,6 +206,32 @@ func impact(world: Node3D, pos: Vector3, color: Color, dir: Vector3, power: floa
 	var d: Vector3 = Vector3(dir.x, 0.0, dir.z)
 	if d.length() > 0.1:
 		burst(world, pos + d.normalized() * 0.4, color, int(10.0 + 14.0 * k), 9.0 * k, 0.35, 0.4, "star")
+		if Config.quality_level >= Config.Quality.MEDIUM:
+			_shot_streak(world, pos, color, d.normalized(), k)
+
+
+## Um traço orientado pelo chute dá direção ao impacto com apenas uma malha.
+func _shot_streak(world: Node3D, pos: Vector3, color: Color, direction: Vector3, power: float) -> void:
+	var streak: MeshInstance3D = MeshInstance3D.new()
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = Vector3(0.07, 0.07, 1.0)
+	streak.mesh = mesh
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.albedo_color = Color(color.r, color.g, color.b, 0.9)
+	streak.material_override = material
+	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(streak)
+	streak.position = pos
+	streak.look_at(streak.global_position + direction, Vector3.UP)
+	streak.scale = Vector3(1.0, 1.0, 0.4)
+	var tw: Tween = streak.create_tween().set_parallel(true)
+	tw.tween_property(streak, "position", pos + direction * (2.5 * power), 0.22).set_ease(Tween.EASE_OUT)
+	tw.tween_property(streak, "scale:z", 3.0 * power, 0.16).set_ease(Tween.EASE_OUT)
+	tw.tween_property(material, "albedo_color:a", 0.0, 0.22)
+	tw.chain().tween_callback(streak.queue_free)
 
 
 func shockwave(world: Node3D, pos: Vector3, color: Color, radius: float) -> void:
@@ -514,11 +540,34 @@ func _steal_beam(world: Node3D, a: Vector3, b: Vector3, col: Color, style: Strin
 	mi.global_position = (a + b) * 0.5
 	if a.distance_to(b) > 0.05:
 		mi.look_at(b, Vector3.UP)
-	var tw: Tween = mi.create_tween().set_ignore_time_scale(true)
-	tw.set_parallel(true)
-	tw.tween_property(m, "albedo_color:a", 0.0, 0.5)
-	tw.tween_property(mi, "scale", Vector3(0.1, 0.1, 1.0), 0.5)
-	tw.chain().tween_callback(mi.queue_free)
+	_fade_steal_beam(mi, m)
+
+
+## Godot 4.3 não tem Tween.set_ignore_time_scale. Atualiza pelo tempo não escalado
+## para manter a duração da cutscene durante câmera lenta e em FPS baixos.
+func _fade_steal_beam(mi: MeshInstance3D, material: StandardMaterial3D) -> void:
+	var elapsed: float = 0.0
+	var previous_tick: int = Time.get_ticks_usec()
+	var previous_scale: float = Engine.time_scale
+	var first_frame: bool = true
+	while elapsed < 0.5:
+		await get_tree().process_frame
+		if not is_instance_valid(mi):
+			return
+		var now: int = Time.get_ticks_usec()
+		if not get_tree().paused and not first_frame:
+			if previous_scale > 0.0001:
+				elapsed += get_process_delta_time() / previous_scale
+			else:
+				elapsed += float(now - previous_tick) / 1000000.0
+		previous_tick = now
+		previous_scale = Engine.time_scale
+		first_frame = false
+		var progress: float = clampf(elapsed / 0.5, 0.0, 1.0)
+		material.albedo_color.a = 0.9 * (1.0 - progress)
+		var thickness: float = lerpf(1.0, 0.1, progress)
+		mi.scale = Vector3(thickness, thickness, 1.0)
+	mi.queue_free()
 
 
 const OMNI_PATH: String = "res://data/config/omni.json"

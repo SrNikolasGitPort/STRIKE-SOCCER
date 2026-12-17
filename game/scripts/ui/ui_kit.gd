@@ -2,12 +2,13 @@ extends RefCounted
 ## Utilitários de UI por código: tema (fonte Inter, botões arredondados), fundo com
 ## textura, painéis e botões. Usado por todos os menus.
 
+const Backdrop = preload("res://scripts/ui/menu_backdrop.gd")
 const FONT_PATH: String = "res://assets/fonts/Inter-ExtraBold.otf"
 const BG_PATH: String = "res://assets/textures/ui/menu_bg.png"
 const HALFTONE_PATH: String = "res://assets/textures/ui/halftone.png"
 const LOGO_PATH: String = "res://assets/textures/ui/logo.png"
-const ACCENT: Color = Color(0.18, 0.5, 0.95)
-const DARK: Color = Color(0.04, 0.06, 0.14, 0.92)
+const ACCENT: Color = Color(0.25, 0.83, 1.0)
+const DARK: Color = Color(0.025, 0.05, 0.10, 0.94)
 const GOLD: Color = Color(1.0, 0.82, 0.2)
 
 
@@ -34,11 +35,11 @@ static func make_theme() -> Theme:
 	t.set_color("font_color", "Label", Color.WHITE)
 	t.set_color("font_outline_color", "Label", Color(0.02, 0.03, 0.1))
 	t.set_constant("outline_size", "Label", 4)
-	t.set_stylebox("normal", "Button", box(Color(0.1, 0.16, 0.34, 0.95), 12, Color(0.3, 0.55, 1.0, 0.9), 2))
-	t.set_stylebox("hover", "Button", box(Color(0.16, 0.3, 0.62, 1.0), 12, Color(0.6, 0.85, 1.0), 2))
-	t.set_stylebox("pressed", "Button", box(Color(0.25, 0.45, 0.9, 1.0), 12, Color.WHITE, 2))
+	t.set_stylebox("normal", "Button", box(Color(0.06, 0.12, 0.21, 0.96), 5, Color(0.25, 0.62, 0.8, 0.7), 1))
+	t.set_stylebox("hover", "Button", box(Color(0.10, 0.28, 0.39, 1.0), 5, Color(0.5, 0.92, 1.0), 2))
+	t.set_stylebox("pressed", "Button", box(Color(0.16, 0.42, 0.52, 1.0), 5, Color.WHITE, 2))
 	t.set_stylebox("disabled", "Button", box(Color(0.1, 0.1, 0.16, 0.7), 12, Color(0.3, 0.3, 0.4), 1))
-	t.set_stylebox("focus", "Button", box(Color(0, 0, 0, 0), 12, GOLD, 3))
+	t.set_stylebox("focus", "Button", box(Color(0, 0, 0, 0), 5, GOLD, 3))
 	t.set_color("font_color", "Button", Color.WHITE)
 	t.set_color("font_disabled_color", "Button", Color(0.55, 0.55, 0.65))
 	t.set_stylebox("panel", "PanelContainer", box(DARK, 16, Color(0.3, 0.5, 0.9, 0.6), 2))
@@ -90,24 +91,9 @@ static func _hover(b: Control, k: float) -> void:
 
 
 static func background(parent: Control) -> void:
-	var bg: TextureRect = TextureRect.new()
+	var bg: Control = Backdrop.new()
 	full(bg)
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	if ResourceLoader.exists(BG_PATH):
-		bg.texture = load(BG_PATH)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(bg)
-	# fundo vivo: zoom lento em vai-e-vem
-	bg.resized.connect(_center_pivot.bind(bg))
-	var zoom: Tween = bg.create_tween().set_loops()
-	zoom.tween_property(bg, "scale", Vector2(1.07, 1.07), 9.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	zoom.tween_property(bg, "scale", Vector2.ONE, 9.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var shade: ColorRect = ColorRect.new()
-	full(shade)
-	shade.color = Color(0.0, 0.02, 0.08, 0.45)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(shade)
 
 
 static func _center_pivot(c: Control) -> void:

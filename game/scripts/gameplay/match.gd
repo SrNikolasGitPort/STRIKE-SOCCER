@@ -825,6 +825,8 @@ func _on_player_kick(_kind: String, _power: float, p: Node) -> void:
 	var t: int = int(p.get("team"))
 	var prev: Dictionary = _last_kick[t]
 	_last_kick[t] = {"idx": p.get("index"), "prev_idx": prev.get("idx", -1), "time": Time.get_ticks_msec(), "prev_time": prev.get("time", 0)}
+	if _kind == "skill":
+		return # O executor já toca o som específico do chute ou passe.
 	var shot_max: float = Config.f("kick.max_power") * Config.f("kick.normal_mult")
 	if _kind == "shot" and _power > shot_max * 0.8:
 		rig.shake(0.15)

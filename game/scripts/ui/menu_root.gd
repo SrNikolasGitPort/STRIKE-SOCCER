@@ -25,6 +25,8 @@ func _ready() -> void:
 
 
 func _go(screen: String) -> void:
+	if screen == "main":
+		_pending_mode = ""
 	if _current != null:
 		_current.queue_free()
 		_current = null
@@ -56,44 +58,90 @@ func _build_main() -> Control:
 	var c: Control = Control.new()
 	Kit.full(c)
 	Kit.background(c)
-	var center: VBoxContainer = VBoxContainer.new()
-	Kit.safe_full(center)
-	center.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_theme_constant_override("separation", 12)
-	c.add_child(center)
-	var logo_holder: CenterContainer = CenterContainer.new()
-	center.add_child(logo_holder)
-	var logo: TextureRect = Kit.logo(logo_holder, minf(get_viewport_rect().size.x * 0.7, 760.0))
-	logo.visible = true
-	logo.pivot_offset = logo.custom_minimum_size / 2.0
-	var pulse: Tween = logo.create_tween().set_loops()
-	pulse.tween_property(logo, "scale", Vector2(1.03, 1.03), 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	pulse.tween_property(logo, "scale", Vector2.ONE, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var info: Label = Kit.label("%s   •   %s %d   •   🪙 %d" % [Game.player_name, Game.t("Nível", "Level"), Game.level(), Game.coins], 22, Kit.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	center.add_child(info)
-	var items: Array = [
-		[Game.t("JOGAR", "PLAY"), "mode"],
-		[Game.t("PERSONAGENS", "CHARACTERS"), "select"],
-		["MULTIPLAYER", "online"],
-		[Game.t("PERFIL", "PROFILE"), "profile"],
-		[Game.t("CONFIGURAÇÕES", "SETTINGS"), "settings"],
-	]
-	for it: Array in items:
-		var holder: CenterContainer = CenterContainer.new()
-		center.add_child(holder)
-		holder.add_child(Kit.button(String(it[0]), _on_nav.bind(String(it[1])), Vector2(420, 60), 28))
+	var margin: MarginContainer = MarginContainer.new()
+	Kit.safe_full(margin)
+	for side: String in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 48)
+	for side: String in ["top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 32)
+	c.add_child(margin)
+	var layout: HBoxContainer = HBoxContainer.new()
+	layout.add_theme_constant_override("separation", 48)
+	margin.add_child(layout)
+
+	var left: VBoxContainer = VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 1.15
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_theme_constant_override("separation", 10)
+	layout.add_child(left)
+	left.add_child(Kit.label("STRIKE  /  SOCCER", 18, Kit.ACCENT))
+	var headline: Label = Kit.label(Game.t("FAÇA O JOGO
+SER SEU.", "MAKE THE GAME
+YOUR OWN."), 48, Color.WHITE)
+	headline.add_theme_constant_override("line_spacing", -8)
+	left.add_child(headline)
+	left.add_child(Kit.label(Game.t("ENTRE EM CAMPO. CRIE SUA JOGADA.", "STEP ON THE PITCH. MAKE YOUR PLAY."), 15, Color(0.67, 0.78, 0.85)))
+	var info: Label = Kit.label("%s   /   %s %d   /   %d %s" % [Game.player_name, Game.t("NÍVEL", "LEVEL"), Game.level(), Game.coins, Game.t("MOEDAS", "COINS")], 17, Kit.GOLD)
+	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	left.add_child(info)
+	var play: Button = _main_button(Game.t("JOGAR  →", "PLAY  →"), "mode", Vector2(0, 64), 26)
+	play.add_theme_stylebox_override("normal", Kit.box(Color(0.12, 0.53, 0.68), 5, Color(0.43, 0.9, 1.0), 2))
+	left.add_child(play)
+	for row_data: Array in [
+		[[Game.t("PERSONAGENS", "CHARACTERS"), "select"], ["MULTIPLAYER", "online"]],
+		[[Game.t("PERFIL", "PROFILE"), "profile"], [Game.t("CONFIGURAÇÕES", "SETTINGS"), "settings"]],
+	]:
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		left.add_child(row)
+		for entry: Array in row_data:
+			var button: Button = _main_button(String(entry[0]), String(entry[1]), Vector2(0, 54), 18)
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(button)
 	if not OS.has_feature("mobile") and not OS.has_feature("web"):
-		var q: CenterContainer = CenterContainer.new()
-		center.add_child(q)
-		q.add_child(Kit.button(Game.t("SAIR", "QUIT"), _on_quit, Vector2(420, 50), 22))
-	var ver: Label = Kit.label("v" + Config.VERSION + "  •  Fan game não oficial", 14, Color(0.7, 0.8, 1.0, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+		left.add_child(Kit.button(Game.t("SAIR", "QUIT"), _on_quit, Vector2(0, 42), 16))
+
+	var selected: Dictionary = Game.character(Game.selected_char)
+	var hero: PanelContainer = PanelContainer.new()
+	hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hero.size_flags_stretch_ratio = 0.85
+	hero.add_theme_stylebox_override("panel", Kit.box(Color(0.025, 0.07, 0.12, 0.88), 6, Color(0.35, 0.75, 0.9, 0.65), 1))
+	layout.add_child(hero)
+	var hero_content: VBoxContainer = VBoxContainer.new()
+	hero_content.add_theme_constant_override("separation", 6)
+	hero.add_child(hero_content)
+	hero_content.add_child(Kit.label(Game.t("SEU PERSONAGEM", "YOUR CHARACTER"), 15, Kit.ACCENT))
+	var portrait_holder: CenterContainer = CenterContainer.new()
+	portrait_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hero_content.add_child(portrait_holder)
+	var portrait: TextureRect = TextureRect.new()
+	portrait.texture = Kit.portrait(Game.selected_char)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.custom_minimum_size = Vector2(256, 320)
+	portrait_holder.add_child(portrait)
+	var name: Label = Kit.label(String(selected.get("full_name", selected.get("name", Game.selected_char))).to_upper(), 28)
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hero_content.add_child(name)
+	var rarity: String = String(selected.get("rarity", "raro"))
+	hero_content.add_child(Kit.label("%s  /  #%02d" % [String(selected.get("position", "")), int(selected.get("number", 0))], 17, Config.rarity_color(rarity)))
+	var stats: Dictionary = selected.get("stats", {})
+	hero_content.add_child(Kit.label("%s %d   /   %s %d   /   %s %d" % [Game.t("CHUTE", "SHOT"), int(stats.get("chute", 0)), Game.t("VEL", "SPD"), int(stats.get("velocidade", 0)), Game.t("VISÃO", "VISION"), int(stats.get("visao", 0))], 14, Color(0.7, 0.84, 0.9)))
+	hero_content.add_child(_main_button(Game.t("TROCAR PERSONAGEM", "CHANGE CHARACTER"), "select", Vector2(0, 50), 16))
+	var ver: Label = Kit.label("v" + Config.VERSION + "  •  Fan game não oficial", 12, Color(0.6, 0.7, 0.8, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
 	ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	ver.offset_left = -420.0
-	ver.offset_top = -30.0
+	ver.offset_left = -320.0
+	ver.offset_top = -25.0
 	ver.offset_right = -12.0
-	ver.offset_bottom = -6.0
+	ver.offset_bottom = -4.0
 	c.add_child(ver)
 	return c
+
+
+func _main_button(text: String, screen: String, min_size: Vector2, font_size: int) -> Button:
+	return Kit.button(text, _on_nav.bind(screen), min_size, font_size)
 
 
 func _on_nav(screen: String) -> void:
@@ -110,26 +158,63 @@ func _build_modes() -> Control:
 	var c: Control = Control.new()
 	Kit.full(c)
 	Kit.background(c)
+	var margin: MarginContainer = MarginContainer.new()
+	Kit.safe_full(margin)
+	for side: String in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 60)
+	for side: String in ["top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 36)
+	c.add_child(margin)
 	var box: VBoxContainer = VBoxContainer.new()
-	Kit.safe_full(box)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 14)
-	c.add_child(box)
-	box.add_child(Kit.label(Game.t("ESCOLHA O MODO", "CHOOSE MODE"), 44, Kit.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	margin.add_child(box)
+	box.add_child(Kit.label("STRIKE  /  SOCCER", 16, Kit.ACCENT))
+	box.add_child(Kit.label(Game.t("ESCOLHA SEU CAMPO", "CHOOSE YOUR PITCH"), 40))
+	box.add_child(Kit.label(Game.t("Selecione como quer jogar.", "Choose how you want to play."), 18, Color(0.7, 0.8, 0.87)))
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	box.add_child(grid)
 	var modes: Array = [
-		["2v2", "2 vs 2", Game.t("Partida rápida de dupla contra bots", "Quick duo match vs bots")],
-		["4v4", "4 vs 4", Game.t("Partida completa de 4 contra 4", "Full 4v4 match")],
-		["training", Game.t("TREINAMENTO", "TRAINING"), Game.t("Sem adversários: treine chutes e skills (T = encher Fluxo)", "No opponents: practice shots and skills (T = Awaken)")],
-		["online", "MULTIPLAYER", Game.t("Salas online, amigos, ranking e conta", "Online rooms, friends, ranking and account")],
+		["2v2", "2 VS 2", Game.t("Partida rápida de dupla contra bots", "Quick duo match against bots")],
+		["4v4", "4 VS 4", Game.t("Partida em equipe com quatro jogadores", "Team match with four players")],
+		["training", Game.t("TREINAMENTO", "TRAINING"), Game.t("Pratique chutes e habilidades contra o goleiro", "Practice shots and skills against the keeper")],
+		["online", "MULTIPLAYER", Game.t("Salas online, amigos e ranking", "Online rooms, friends and ranking")],
 	]
 	for m: Array in modes:
-		var row: CenterContainer = CenterContainer.new()
-		box.add_child(row)
-		var b: Button = Kit.button("%s\n%s" % [String(m[1]), String(m[2])], _on_mode.bind(String(m[0])), Vector2(620, 84), 24)
-		row.add_child(b)
-	var back_row: CenterContainer = CenterContainer.new()
-	box.add_child(back_row)
-	back_row.add_child(Kit.button("◀ " + Game.t("Voltar", "Back"), _on_nav.bind("main"), Vector2(220, 50), 20))
+		var card: Button = Kit.button("", _on_mode.bind(String(m[0])), Vector2(0, 120), 20)
+		card.tooltip_text = String(m[1])
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		grid.add_child(card)
+		var watermark: Label = Kit.label({"2v2": "02", "4v4": "04", "training": "01", "online": "∞"}.get(String(m[0]), ""), 76, Color(0.38, 0.78, 0.95, 0.12), HORIZONTAL_ALIGNMENT_RIGHT)
+		watermark.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		watermark.offset_left = -190.0
+		watermark.offset_top = -115.0
+		watermark.offset_right = -22.0
+		watermark.offset_bottom = -10.0
+		card.add_child(watermark)
+		var contents: VBoxContainer = VBoxContainer.new()
+		contents.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		contents.offset_left = 24.0
+		contents.offset_top = 18.0
+		contents.offset_right = -24.0
+		contents.offset_bottom = -18.0
+		contents.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		contents.add_theme_constant_override("separation", 8)
+		card.add_child(contents)
+		contents.add_child(Kit.label(String(m[1]), 26, Color.WHITE))
+		var desc: Label = Kit.label(String(m[2]), 16, Color(0.68, 0.82, 0.9))
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		contents.add_child(desc)
+		var space: Control = Control.new()
+		space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		contents.add_child(space)
+		contents.add_child(Kit.label(Game.t("SELECIONAR  →", "SELECT  →"), 14, Kit.ACCENT))
+	box.add_child(Kit.button("◀ " + Game.t("Voltar", "Back"), _on_nav.bind("main"), Vector2(180, 48), 18))
 	return c
 
 

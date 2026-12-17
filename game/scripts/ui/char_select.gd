@@ -298,10 +298,25 @@ func _skill_row(sid: String) -> Control:
 	var nm: String = Game.skill_name(sid)
 	var jp: String = String(s.get("jp", ""))
 	col.add_child(Kit.label(nm + ("  " + jp if jp != "" else ""), 17))
-	var ref: String = String(s.get("ref", ""))
-	col.add_child(Kit.label("%s  •  %ds" % [ref, int(s.get("cooldown", 0))], 13, Color(0.65, 0.75, 0.95)))
+	col.add_child(Kit.label("%s  •  %s %ds" % [_effect_label(String(s.get("effect", ""))), Game.t("Recarga", "Cooldown"), int(s.get("cooldown", 0))], 13, Color(0.65, 0.8, 0.9)))
+	var desc: String = String(s.get("desc_en" if String(Game.settings.get("lang", "pt")) == "en" else "desc_pt", ""))
+	if desc != "":
+		var description: Label = Kit.label(desc, 14, Color(0.82, 0.9, 0.95))
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		description.custom_minimum_size = Vector2(260, 0)
+		col.add_child(description)
 	row.add_child(col)
 	return row
+
+
+func _effect_label(effect: String) -> String:
+	match effect:
+		"shot", "multishot", "dashshot": return Game.t("Finalização", "Shot")
+		"pass": return Game.t("Passe", "Pass")
+		"dash", "evade", "dribble": return Game.t("Movimento", "Movement")
+		"steal", "shockwave", "zone", "block", "mark": return Game.t("Defesa", "Defense")
+		"buff", "vision", "rest", "copy": return Game.t("Técnica", "Technique")
+	return Game.t("Habilidade", "Skill")
 
 
 func _build_quests(id: String, c: Dictionary) -> void:
